@@ -175,16 +175,51 @@ document (section 14); work one stage at a time and stop for the owner's
       (/plan?id=<A's plan id> shows B's plans instead — the plan is not
       loaded for another user).
 
-## Final deployment checklist (handover section 12)
+## Decisions made (Cloudflare migration, 2026-12-03)
 
-- [ ] GitHub repo pushed with all 6 stage commits.
-- [ ] Vercel project deployed with ALL env vars set (2 Supabase + 6
-      OpenRouter/limit).
-- [ ] Supabase Site URL + Redirect URLs updated to the Vercel domain.
-- [ ] Google OAuth consent screen updated if needed (redirect URI stays
-      the Supabase callback).
-- [ ] Signed in on a real phone; added to home screen (Android + iOS).
-- [ ] maxDuration 60 accepted on the Hobby plan (deploy logs show it).
+- The owner chose Cloudflare Workers over the handover's Vercel plan (free
+  forever, no spin-down, good KL latency). The code is plain Next.js —
+  nothing host-specific had to change.
+- Setup follows the official @opennextjs/cloudflare guide: wrangler.jsonc
+  (nodejs_compat + global_fetch_strictly_public, ASSETS binding),
+  open-next.config.ts (no R2 cache — the app is fully dynamic),
+  .dev.vars (git-ignored), public/_headers for static caching, preview/
+  deploy/upload/cf-typegen scripts, initOpenNextCloudflareForDev() in
+  next.config.ts.
+- VERIFIED locally on Windows: the OpenNext build works, `wrangler deploy
+  --dry-run` reports **8720 KiB raw / 1840 KiB gzip** — under the 3 MiB
+  free-plan Worker limit. `src/proxy.ts` bundles (adapter supports it
+  experimentally since 1.20.3 — watch for issues).
+- Deploys go through **Workers Builds** (Cloudflare builds the GitHub repo
+  on Linux on every push), which sidesteps OpenNext's Windows caveats.
+  `npm run deploy` also works from a wrangler-authenticated machine.
+- Env vars: NEXT_PUBLIC_* are build-time (Build variables in Workers
+  Builds settings); OPENROUTER_* / AI_DAILY_LIMIT_PER_USER are runtime
+  variables/secrets on the Worker. The 55 s AI route is fine — Workers
+  limits CPU time, not wall-clock; `maxDuration` is simply ignored.
+- npm audit shows 7 moderate advisories, all inside the dev-only
+  wrangler/miniflare toolchain — nothing ships to production.
+
+## Final deployment checklist (handover section 12, Cloudflare version)
+
+- [ ] GitHub repo pushed with all commits.
+- [ ] Cloudflare: Workers & Pages → Create → Import the GitHub repo
+      (production branch). Build command stays the default
+      (`npx opennextjs-cloudflare build`? Workers Builds auto-detects
+      Next.js via the adapter).
+- [ ] Workers Builds → Settings → Build variables and secrets: set
+      NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY
+      (needed at build time).
+- [ ] Worker → Settings → Variables and Secrets (runtime):
+      OPENROUTER_API_KEY (as Secret), OPENROUTER_BASE_URL,
+      OPENROUTER_MODEL, OPENROUTER_FALLBACK_MODEL, OPENROUTER_DENY_TRAINING,
+      AI_DAILY_LIMIT_PER_USER.
+- [ ] Supabase → Authentication → URL Configuration: Site URL = the
+      workers.dev domain; Redirect URLs: `http://localhost:3000/**` and
+      `https://assignment-divider.<subdomain>.workers.dev/**`.
+- [ ] Sign in on a real phone; add to home screen (Android + iOS).
+- [ ] Watch the first deploy logs for the proxy.ts experimental warning
+      and confirm sign-in/refresh works (sessions survive reloads).
 - [ ] Section 2 "definition of done" walkthrough on the phone.
 
 ## Decisions made (Stage 1)

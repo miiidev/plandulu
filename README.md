@@ -14,7 +14,9 @@ date. Tick sessions off, move them, and re-plan when you fall behind.
 - [Supabase](https://supabase.com) — Postgres + Auth (Google sign-in) via
   `@supabase/ssr`, Row Level Security on every table
 - [Zod](https://zod.dev), [date-fns](https://date-fns.org), [Vitest](https://vitest.dev)
-- Deployed on [Vercel](https://vercel.com) (free plan)
+- Deployed on [Cloudflare Workers](https://workers.cloudflare.com) via
+  [`@opennextjs/cloudflare`](https://opennext.js.org/cloudflare) (free plan,
+  no spin-down)
 
 ## Local development
 
@@ -47,7 +49,7 @@ npm run build
 
 `.env.local` is git-ignored. Never commit real keys.
 
-## Manual setup (Supabase + Google + Vercel)
+## Manual setup (Supabase + Google + Cloudflare)
 
 You only do this once. Detailed click-by-click steps are maintained in
 [PROGRESS.md](PROGRESS.md) ("Owner manual steps"). Summary:
@@ -63,13 +65,33 @@ You only do this once. Detailed click-by-click steps are maintained in
    the client ID and secret back into Supabase. Add yourself (and your
    coursemate) as OAuth consent-screen **test users**.
 4. **Set Auth URLs** in Supabase (Authentication → URL Configuration):
-   Site URL and Redirect URLs for `http://localhost:3000/**` and your Vercel
-   domain.
-5. **Deploy**: push this repo to GitHub, import it into Vercel, set the
-   environment variables in Vercel → Settings → Environment Variables, and
-   redeploy.
-6. **On your phone**: open the Vercel link, sign in, and use the browser's
-   "Add to Home screen" to install it as a PWA.
+   Site URL and Redirect URLs for `http://localhost:3000/**` and your
+   Cloudflare domain.
+5. **Deploy to Cloudflare Workers**: push this repo to GitHub, then in the
+   Cloudflare dashboard (Workers & Pages → Create → Import a repository)
+   connect the repo. Set the environment variables (see
+   "Deploying to Cloudflare" below) and let Workers Builds deploy on every
+   push. Alternatively, from a machine with `wrangler` logged in:
+   `npm run deploy`.
+6. **On your phone**: open the `https://assignment-divider.<your-subdomain>.workers.dev`
+   link, sign in, and use the browser's "Add to Home screen" to install it
+   as a PWA.
+
+### Deploying to Cloudflare
+
+- The app is converted for Workers by
+  [`@opennextjs/cloudflare`](https://opennext.js.org/cloudflare)
+  (`wrangler.jsonc`, `open-next.config.ts`). Local development stays plain
+  `npm run dev`; `npm run preview` runs the real Workers runtime locally.
+- Verified: the built Worker is ~1.8 MiB gzipped (the free-plan limit is
+  3 MiB), and `src/proxy.ts` (session refresh) is supported experimentally
+  by the adapter.
+- `NEXT_PUBLIC_*` variables are **build-time** (inlined into the browser
+  bundle): set them as *Build variables* in Workers Builds settings.
+  Server-only variables (`OPENROUTER_API_KEY` etc.) are runtime *Variables
+  and Secrets* in the Worker's settings.
+- The AI route waits up to ~55 s on the OpenRouter fetch — fine on Workers,
+  where the limit is CPU time, not wall-clock time.
 
 ## Database design
 

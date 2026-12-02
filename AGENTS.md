@@ -36,8 +36,10 @@ works. All tests pass and `npm run build` succeeds.
 
 ## Stack and conventions
 - Next.js (App Router, TypeScript strict, `src/` directory), Tailwind CSS,
-  deployed on Vercel (free plan). **Next.js 16: the middleware file is
-  `src/proxy.ts` (not `middleware.ts`).**
+  deployed on **Cloudflare Workers** via `@opennextjs/cloudflare` (the owner
+  moved off the handover's original Vercel plan on 2026-12-03; the code is
+  plain Next.js — nothing host-specific). **Next.js 16: the middleware file
+  is `src/proxy.ts` (not `middleware.ts`).**
 - Supabase: Postgres + Auth (Google sign-in) via `@supabase/ssr`. Row Level
   Security on every table. Verify users server-side with
   `supabase.auth.getUser()` — never trust a cookie alone.

@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/worker.js",
+  "name": "assignment-divider",
+  "compatibility_date": "2026-12-03",
+  "compatibility_flags": [
+    // Enable Node.js APIs (required by @opennextjs/cloudflare).
+    "nodejs_compat",
+    // Allow fetching URLs in the app (Supabase / OpenRouter).
+    "global_fetch_strictly_public"
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  }
+}

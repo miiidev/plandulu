@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
-// Sensible security headers for a Next.js app on Vercel. (A strict CSP is
+// Sensible security headers for a Next.js app. (A strict CSP is
 // intentionally NOT set: Next.js requires nonce/nonce-script plumbing that
 // is easy to get wrong and break the app; revisit later if wanted.)
 const securityHeaders = [
@@ -31,3 +32,8 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
+
+// Cloudflare/OpenNext: improves `next dev` integration with the adapter
+// (no-op in production builds). We use no bindings, but this keeps
+// `npm run preview` aligned with local development.
+initOpenNextCloudflareForDev();

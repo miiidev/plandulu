@@ -33,7 +33,17 @@ export function defaultTimetable(): TimetableData {
 
 /** The timetable saved when the user chooses "Skip for now". */
 export function skippedTimetable(): TimetableData {
-  return { ...defaultTimetable(), skipped: true };
+  // Built explicitly (no spread) so minifiers never see a duplicate
+  // "skipped" key from inlining defaultTimetable().
+  return {
+    version: 1,
+    skipped: true,
+    studyWindow: { start: "08:00", end: "22:00" },
+    maxHoursPerDay: 4,
+    classes: [],
+    daysOff: [],
+    busy: [],
+  };
 }
 
 /**
