@@ -28,6 +28,7 @@ export default async function AppLayout({
           </span>
           <nav className="flex gap-4 text-xs font-medium text-teal-700">
             <Link href="/">Home</Link>
+            <Link href="/plan">Plan</Link>
             <Link href="/start">Start</Link>
             <Link href="/timetable">Timetable</Link>
           </nav>

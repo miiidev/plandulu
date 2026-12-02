@@ -2,20 +2,16 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { formatHhmm, formatYMD } from "@/lib/dates";
+import { useRouter } from "next/navigation";
 import {
   emptyManualPlanData,
   PENDING_PLAN_KEY,
   type PendingPlan,
 } from "@/lib/ai/toPlanData";
 import { schedule } from "@/lib/schedule/schedule";
-import type {
-  PlanData,
-  ScheduleResult,
-  TimetableData,
-  YMD,
-} from "@/lib/schedule/types";
+import type { PlanData, TimetableData } from "@/lib/schedule/types";
 import { createClient } from "@/lib/supabase/client";
+import { createPlan } from "@/lib/storage/planRepo";
 import { loadTimetable } from "@/lib/storage/timetableRepo";
 import { isValidYMD } from "@/lib/dates";
 
@@ -42,11 +38,11 @@ interface Loaded {
 }
 
 export default function ReviewEditor() {
+  const router = useRouter();
   const [plan, setPlan] = useState<Loaded | null>(null);
   const [loading, setLoading] = useState(true);
   const [issues, setIssues] = useState<string[]>([]);
-  const [preview, setPreview] = useState<ScheduleResult | null>(null);
-  const [previewNote, setPreviewNote] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   // Load the pending plan (from Start) or start a blank manual plan.
   // sessionStorage is an external system, so the read happens after mount
@@ -89,11 +85,10 @@ export default function ReviewEditor() {
     return <p className="text-sm text-zinc-600">Something went wrong.</p>;
   }
 
-  const { data } = plan;
+  const { data, title } = plan;
 
   function updateData(patch: Partial<PlanData>) {
     setPlan((p) => (p ? { ...p, data: { ...p.data, ...patch } } : p));
-    setPreview(null);
   }
 
   function updateDeliverable(id: string, patch: Partial<PlanData["deliverables"][number]>) {
@@ -194,42 +189,37 @@ export default function ReviewEditor() {
     setIssues(found);
     if (found.length > 0) return;
 
-    const supabase = createClient();
-    let timetable: TimetableData | null;
+    setSaving(true);
     try {
-      timetable = await loadTimetable(supabase);
-    } catch {
-      timetable = null; // fall back to the skipped/default rules
-    }
-
-    const today: YMD = todayInMalaysia();
-    const result = schedule({
-      deliverables: data.deliverables,
-      steps: data.steps,
-      timetable,
-      today,
-      now: nowInMalaysia(),
-      bufferDays: data.settings.bufferDays,
-    });
-    setPreview(result);
-    setPreviewNote(
-      timetable === null
-        ? "Preview (no timetable saved — using default hours). Saving the plan and the Plan screen arrive in Stage 5."
-        : "Preview. Saving the plan and the Plan screen arrive in Stage 5.",
-    );
-  }
-
-  const deliverableName = (id: string | null) =>
-    data.deliverables.find((d) => d.id === id)?.name ?? null;
-
-  const sessionsByDate = new Map<string, PlanData["steps"][number]["sessions"]>();
-  if (preview) {
-    for (const s of preview.steps) {
-      for (const session of s.sessions) {
-        const list = sessionsByDate.get(session.date) ?? [];
-        list.push(session);
-        sessionsByDate.set(session.date, list);
+      const supabase = createClient();
+      let timetable: TimetableData | null;
+      try {
+        timetable = await loadTimetable(supabase);
+      } catch {
+        timetable = null; // fall back to the skipped/default rules
       }
+
+      const today = todayInMalaysia();
+      const result = schedule({
+        deliverables: data.deliverables,
+        steps: data.steps,
+        timetable,
+        today,
+        now: nowInMalaysia(),
+        bufferDays: data.settings.bufferDays,
+      });
+
+      // Save the plan with its sessions and open the Plan screen.
+      const saved: PlanData = { ...data, steps: result.steps };
+      const id = await createPlan(supabase, title, saved);
+      sessionStorage.removeItem(PENDING_PLAN_KEY);
+      router.push(`/plan?id=${id}`);
+    } catch (e) {
+      setIssues([
+        e instanceof Error ? e.message : "Could not schedule or save the plan.",
+      ]);
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -526,60 +516,13 @@ export default function ReviewEditor() {
         </div>
       ) : null}
 
-      {/* Schedule preview (Stage 4: preview only; saving + Plan screen = Stage 5) */}
-      {preview ? (
-        <div className="flex flex-col gap-3 rounded-lg border border-teal-200 bg-teal-50 p-3">
-          {preview.overload.length > 0 ? (
-            <div className="text-sm text-amber-800">
-              {preview.overload.map((o) => (
-                <p key={o.deliverableId}>
-                  About {Math.round(o.hoursShort)} hours do not fit before{" "}
-                  {deliverableName(o.deliverableId) ?? o.deliverableId} is due.
-                </p>
-              ))}
-            </div>
-          ) : null}
-          {preview.needsDate.length > 0 ? (
-            <p className="text-sm text-zinc-700">
-              Needs a date:{" "}
-              {preview.needsDate
-                .map((id) => deliverableName(id) ?? id)
-                .join(", ")}
-            </p>
-          ) : null}
-          <div className="flex flex-col gap-1">
-            {[...sessionsByDate.keys()].sort().map((date) => (
-              <div key={date} className="text-sm">
-                <p className="font-medium">{formatYMD(date)}</p>
-                {sessionsByDate
-                  .get(date)!
-                  .sort((a, b) => a.start.localeCompare(b.start))
-                  .map((s) => (
-                    <p key={s.id} className="text-zinc-700">
-                      {formatHhmm(s.start)} – {formatHhmm(s.end)}
-                    </p>
-                  ))}
-              </div>
-            ))}
-          </div>
-          {preview.steps.some((s) => s.unscheduled_hours > 0) ? (
-            <p className="text-sm text-zinc-600">
-              {preview.steps
-                .filter((s) => s.unscheduled_hours > 0)
-                .map((s) => `${s.title}: ${s.unscheduled_hours} h unscheduled`)
-                .join("; ")}
-            </p>
-          ) : null}
-          <p className="text-xs text-zinc-500">{previewNote}</p>
-        </div>
-      ) : null}
-
       <button
         type="button"
         onClick={scheduleIt}
-        className="h-12 rounded-lg bg-teal-700 text-sm font-semibold text-white"
+        disabled={saving}
+        className="h-12 rounded-lg bg-teal-700 text-sm font-semibold text-white disabled:opacity-50"
       >
-        Looks good, schedule it
+        {saving ? "Scheduling…" : "Looks good, schedule it"}
       </button>
 
       <div className="flex justify-between text-sm">

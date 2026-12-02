@@ -9,13 +9,14 @@ document (section 14); work one stage at a time and stop for the owner's
 - [x] **Stage 1: Foundation** — DONE, accepted by owner.
 - [x] **Stage 2: Scheduler** — DONE, accepted by owner.
 - [x] **Stage 3: Timetable** — DONE, accepted by owner.
-- [ ] **Stage 4: AI + Start + Review** — DONE (code), waiting for owner
-  acceptance. /api/plan (auth, Zod validation, daily limit, ai_usage row,
-  OpenRouter only), src/lib/ai/{systemPrompt,schema,parse,quotes,providers,
-  plan,toPlanData}.ts with tests, the Start screen, the Review screen
-  (deliverables with confirm badges, step editor with reorder, warnings and
-  rubric collapsed, schedule PREVIEW), and manual mode.
-- [ ] Stage 5: Plan — not started.
+- [ ] **Stage 4: AI + Start + Review** — DONE (code), awaiting owner
+  acceptance.
+- [ ] **Stage 5: Plan** — DONE (code), waiting for owner acceptance.
+  planRepo (list/load/create/update), Review now saves the scheduled plan
+  and opens /plan, Plan screen (overload banner with suggestions, Overdue/
+  Today/Upcoming(14 d)/Later collapsed, tick, Move, per-deliverable
+  progress, Needs a date + Unscheduled sections, Re-plan from now, plan
+  switcher).
 - [ ] Stage 6: Backup, polish, security — not started.
 
 ## Decisions made (Stage 2)
@@ -107,6 +108,31 @@ document (section 14); work one stage at a time and stop for the owner's
 - ScheduleStep gained linked_criterion and uncertain so it matches PlanData
   steps (the scheduler ignores them).
 
+## Decisions made (Stage 5)
+
+- Overload and needsDate are DERIVED on the Plan screen from stored data
+  (unscheduled_hours per deliverable; deliverables without a confirmed
+  date), so no extra fields were added to PlanData beyond the handover's
+  shape.
+- Review's "Looks good, schedule it" now runs the scheduler, saves a new
+  plans row (with sessions), clears the sessionStorage pending plan, and
+  opens /plan?id=<new id>.
+- Plan URL: /plan shows the most recently updated plan; /plan?id=… selects
+  one; the switcher is a select that navigates by id.
+- Mutations (tick, move, re-plan) update the whole jsonb document in one
+  update (atomic re-planning). Local optimistic state reverts on save
+  failure with a friendly message.
+- "Now" is captured once on load and refreshed after each action, so lists
+  don't shift mid-render.
+- Done sessions in the past are history: they don't appear in any list
+  (they're reflected in the progress bars). Not-done past sessions are the
+  Overdue list.
+- Progress: a step with all sessions done counts its full est_hours (the
+  handover's "finished step" rule), otherwise the sum of done-session
+  hours.
+- The 20-plan limit surfaces as a friendly message on save (deleting plans
+  arrives with Settings in Stage 6).
+
 ## Decisions made (Stage 1)
 
 - **Next.js 16.4.6** was installed, so the session-refresh file is
@@ -149,6 +175,24 @@ document (section 14); work one stage at a time and stop for the owner's
   `https://<project-ref>.supabase.co/auth/v1/authorize?provider=google`
   directly in the browser; if that still errors, it is a Supabase config
   issue, not the app.
+
+## How to try Stage 5 (owner)
+
+The full end-to-end flow (this is the Stage 5 acceptance):
+
+1. `npm run dev` → sign in → make sure your timetable is set (or skipped).
+2. /start → paste the real 18 December brief → "Make my plan".
+3. Review → confirm any assumed dates → edit steps if needed →
+   "Looks good, schedule it" → you land on **/plan** with real time slots.
+4. On /plan: tick a session off (reload — it stays ticked); click **Move**
+   on a session (it jumps to the next free slot, or "No free time before
+   the deadline"); note the progress bars, the Overdue / Today / Upcoming /
+   Later groups, and the overload banner if the work does not fit.
+5. "Re-plan from now": overdue sessions disappear and remaining hours are
+   rescheduled from the current time.
+6. Make a second plan (e.g. manual mode) → the plan switcher appears in
+   the header; switching plans changes what you see.
+7. On your phone (Vercel): repeat the flow — that is the full acceptance.
 
 ## How to try Stage 4 (owner)
 

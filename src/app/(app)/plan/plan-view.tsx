@@ -1,0 +1,464 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { formatHhmm, formatYMD } from "@/lib/dates";
+import { moveSession } from "@/lib/schedule/move";
+import { schedule } from "@/lib/schedule/schedule";
+import type { PlanData, Session, TimetableData, YMD } from "@/lib/schedule/types";
+import {
+  groupSessions,
+  needsDateDeliverables,
+  overloadFromSteps,
+  progressByDeliverable,
+  type SessionRow,
+} from "@/lib/planView";
+import { createClient } from "@/lib/supabase/client";
+import {
+  listPlans,
+  loadPlan,
+  updatePlan,
+  type PlanSummary,
+} from "@/lib/storage/planRepo";
+import { loadTimetable } from "@/lib/storage/timetableRepo";
+
+function todayInMalaysia(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur" }).format(
+    new Date(),
+  );
+}
+
+function nowInMalaysia(): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kuala_Lumpur",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date());
+}
+
+interface Current {
+  id: string;
+  title: string;
+  data: PlanData;
+}
+
+export default function PlanView() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const idParam = searchParams.get("id");
+
+  const [plans, setPlans] = useState<PlanSummary[] | null>(null);
+  const [current, setCurrent] = useState<Current | null>(null);
+  const [timetable, setTimetable] = useState<TimetableData | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [now, setNow] = useState<{ today: YMD; now: string } | null>(null);
+  const snapshotRef = useRef<PlanData | null>(null);
+
+  // Load the plan list, the selected plan (or the most recent) and the
+  // timetable. "Now" is set once on load (async) so the screen never shifts
+  // under the user mid-render; actions refresh it.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const supabase = createClient();
+      try {
+        const list = await listPlans(supabase);
+        if (cancelled) return;
+        setPlans(list);
+        const targetId =
+          idParam && list.some((p) => p.id === idParam) ? idParam : list[0]?.id;
+        if (!targetId) return;
+        const loaded = await loadPlan(supabase, targetId);
+        if (cancelled) return;
+        if (!loaded) {
+          setLoadError("That plan could not be loaded.");
+          return;
+        }
+        setCurrent(loaded);
+      } catch (e) {
+        if (!cancelled) {
+          setLoadError(e instanceof Error ? e.message : "Could not load the plan.");
+        }
+      }
+      try {
+        const t = await loadTimetable(supabase);
+        if (!cancelled) setTimetable(t);
+      } catch {
+        // Fall back to the default timetable rules.
+      }
+      if (!cancelled) setNow({ today: todayInMalaysia(), now: nowInMalaysia() });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [idParam]);
+
+  const refreshNow = useCallback(() => {
+    setNow({ today: todayInMalaysia(), now: nowInMalaysia() });
+  }, []);
+
+  /** Apply a change locally, save it, revert on failure. */
+  const applyChange = useCallback(
+    async (mutate: (data: PlanData) => PlanData) => {
+      if (!current) return;
+      const previous = current.data;
+      const next = mutate(previous);
+      setCurrent({ ...current, data: next });
+      snapshotRef.current = previous;
+      setBusy(true);
+      setNote(null);
+      try {
+        const supabase = createClient();
+        await updatePlan(supabase, current.id, next);
+      } catch (e) {
+        setCurrent({ ...current, data: previous });
+        setNote(e instanceof Error ? e.message : "Could not save. Try again.");
+      } finally {
+        setBusy(false);
+      }
+    },
+    [current],
+  );
+
+  function tick(stepId: string, session: Session) {
+    void applyChange((data) => ({
+      ...data,
+      steps: data.steps.map((s) =>
+        s.id === stepId
+          ? {
+              ...s,
+              sessions: s.sessions.map((x) =>
+                x.id === session.id ? { ...x, done: !x.done } : x,
+              ),
+            }
+          : s,
+      ),
+    }));
+    if (!session.done) setNote(null);
+  }
+
+  function handleMove(stepId: string, session: Session) {
+    if (!current || !now) return;
+    refreshNow();
+    const moved = moveSession({
+      stepId,
+      session,
+      steps: current.data.steps,
+      deliverables: current.data.deliverables,
+      timetable,
+      today: now.today,
+      now: now.now,
+      bufferDays: current.data.settings.bufferDays,
+    });
+    if ("error" in moved) {
+      setNote("No free time before the deadline.");
+      return;
+    }
+    void applyChange((data) => ({
+      ...data,
+      steps: data.steps.map((s) =>
+        s.id === stepId
+          ? {
+              ...s,
+              sessions: s.sessions.map((x) => (x.id === session.id ? moved.session : x)),
+            }
+          : s,
+      ),
+    }));
+    setNote(
+      `Moved to ${formatYMD(moved.session.date)} ${formatHhmm(moved.session.start)}.`,
+    );
+  }
+
+  function handleReplan() {
+    if (!current) return;
+    refreshNow();
+    const fresh = { today: todayInMalaysia(), now: nowInMalaysia() };
+    const result = schedule({
+      deliverables: current.data.deliverables,
+      steps: current.data.steps,
+      timetable,
+      today: fresh.today,
+      now: fresh.now,
+      bufferDays: current.data.settings.bufferDays,
+    });
+    void applyChange((data) => ({ ...data, steps: result.steps }));
+    setNote("Re-planned from now.");
+  }
+
+  const groups = useMemo(
+    () => (current && now ? groupSessions(current.data.steps, now.today, now.now) : null),
+    [current, now],
+  );
+  const overload = useMemo(
+    () => (current ? overloadFromSteps(current.data.deliverables, current.data.steps) : []),
+    [current],
+  );
+  const needsDate = useMemo(
+    () => (current ? needsDateDeliverables(current.data.deliverables) : []),
+    [current],
+  );
+  const progress = useMemo(
+    () => (current ? progressByDeliverable(current.data.steps) : new Map<string, { doneHours: number; totalHours: number }>()),
+    [current],
+  );
+  const deliverableName = useCallback(
+    (id: string) => current?.data.deliverables.find((d) => d.id === id)?.name ?? id,
+    [current],
+  );
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col gap-3">
+        <p role="alert" className="text-sm text-red-600">
+          {loadError}
+        </p>
+        <Link href="/start" className="text-sm text-teal-700 underline">
+          ← Make a new plan
+        </Link>
+      </div>
+    );
+  }
+
+  if (plans === null) {
+    return <p className="text-sm text-zinc-600">Loading…</p>;
+  }
+
+  if (plans.length === 0) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">No plans yet</h1>
+        <p className="text-sm text-zinc-600">
+          Paste an assignment brief to make your first plan.
+        </p>
+        <Link
+          href="/start"
+          className="flex h-11 items-center justify-center rounded-lg bg-teal-700 text-sm font-semibold text-white"
+        >
+          Make my plan →
+        </Link>
+      </div>
+    );
+  }
+
+  if (!current || !groups) {
+    return <p className="text-sm text-zinc-600">Loading…</p>;
+  }
+
+  function renderRow({ step, session }: SessionRow) {
+    return (
+      <li
+        key={session.id}
+        className="flex items-center gap-3 py-3"
+      >
+        <input
+          type="checkbox"
+          checked={session.done}
+          onChange={() => tick(step.id, session)}
+          aria-label={`Mark "${step.title}" session as done`}
+          className="h-6 w-6 shrink-0"
+        />
+        <div className="min-w-0 flex-1">
+          <p className={`truncate text-sm font-medium ${session.done ? "text-zinc-400 line-through" : ""}`}>
+            {step.title}
+          </p>
+          <p className="text-xs text-zinc-600">
+            {formatHhmm(session.start)} – {formatHhmm(session.end)}
+            {step.deliverable_id ? ` · ${deliverableName(step.deliverable_id)}` : ""}
+          </p>
+        </div>
+        {session.done ? null : (
+          <button
+            type="button"
+            onClick={() => handleMove(step.id, session)}
+            disabled={busy}
+            className="h-9 shrink-0 rounded-lg border border-zinc-300 px-3 text-xs font-medium disabled:opacity-40"
+          >
+            Move
+          </button>
+        )}
+      </li>
+    );
+  }
+
+  const unscheduledSteps = current.data.steps.filter((s) => s.unscheduled_hours > 0);
+
+  return (
+    <section className="flex flex-col gap-6">
+      {/* Header + plan switcher */}
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">{current.title}</h1>
+        {plans.length > 1 ? (
+          <label className="flex items-center gap-2 text-xs text-zinc-600">
+            Plan
+            <select
+              value={current.id}
+              onChange={(e) => router.push(`/plan?id=${e.target.value}`)}
+              className="h-9 flex-1 rounded-lg border border-zinc-300 px-2 text-sm"
+            >
+              {plans.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+      </div>
+
+      {/* Overload banner */}
+      {overload.length > 0 ? (
+        <div className="flex flex-col gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+          {overload.map((o) => (
+            <p key={o.deliverableId}>
+              About {Math.round(o.hoursShort)} hours do not fit before{" "}
+              {deliverableName(o.deliverableId)} is due.
+            </p>
+          ))}
+          <p className="text-xs">
+            You could raise your daily hours in the timetable, free more days
+            before the deadline, or ask your lecturer for an extension.
+          </p>
+        </div>
+      ) : null}
+
+      {/* Per-deliverable progress */}
+      {current.data.deliverables.length > 0 ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3">
+          {current.data.deliverables.map((d) => {
+            const entry = progress.get(d.id) ?? { doneHours: 0, totalHours: 0 };
+            const percent =
+              entry.totalHours > 0
+                ? Math.min(100, Math.round((entry.doneHours / entry.totalHours) * 100))
+                : 0;
+            return (
+              <div key={d.id} className="flex flex-col gap-1">
+                <div className="flex justify-between text-xs">
+                  <span className="font-medium">{d.name}</span>
+                  <span className="text-zinc-500">
+                    {Math.round(entry.doneHours)} / {Math.round(entry.totalHours)} h ·{" "}
+                    {percent}%
+                  </span>
+                </div>
+                <div className="h-2 rounded-full bg-zinc-200">
+                  <div
+                    className="h-2 rounded-full bg-teal-600"
+                    style={{ width: `${percent}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {/* Overdue */}
+      {groups.overdue.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <h2 className="text-sm font-semibold text-red-700">Overdue</h2>
+          <p className="text-xs text-zinc-500">
+            These sessions have passed. Re-plan from now to reschedule them.
+          </p>
+          <ul className="flex flex-col divide-y divide-zinc-200">
+            {groups.overdue.map(renderRow)}
+          </ul>
+        </div>
+      ) : null}
+
+      {/* Today */}
+      <div className="flex flex-col gap-1">
+        <h2 className="text-sm font-semibold">Today</h2>
+        {groups.today.length === 0 ? (
+          <p className="text-sm text-zinc-500">Nothing left today.</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-zinc-200">
+            {groups.today.map(renderRow)}
+          </ul>
+        )}
+      </div>
+
+      {/* Upcoming (next 14 days) */}
+      <div className="flex flex-col gap-2">
+        <h2 className="text-sm font-semibold">Upcoming</h2>
+        {groups.upcoming.length === 0 ? (
+          <p className="text-sm text-zinc-500">No sessions in the next 14 days.</p>
+        ) : (
+          groups.upcoming.map((day) => (
+            <div key={day.date} className="flex flex-col gap-1">
+              <p className="text-xs font-semibold text-zinc-500">
+                {formatYMD(day.date)}
+              </p>
+              <ul className="flex flex-col divide-y divide-zinc-200">
+                {day.rows.map(renderRow)}
+              </ul>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Later (collapsed) */}
+      {groups.later.length > 0 ? (
+        <details className="rounded-lg border border-zinc-200 p-3">
+          <summary className="text-sm font-semibold">
+            Later ({groups.later.reduce((n, g) => n + g.rows.length, 0)} sessions)
+          </summary>
+          {groups.later.map((day) => (
+            <div key={day.date} className="mt-2 flex flex-col gap-1">
+              <p className="text-xs font-semibold text-zinc-500">{formatYMD(day.date)}</p>
+              <ul className="flex flex-col divide-y divide-zinc-200">
+                {day.rows.map(renderRow)}
+              </ul>
+            </div>
+          ))}
+        </details>
+      ) : null}
+
+      {/* Needs a date */}
+      {needsDate.length > 0 ? (
+        <div className="rounded-lg bg-zinc-50 p-3 text-sm text-zinc-700">
+          <p className="font-semibold">Needs a date</p>
+          <p className="text-xs">
+            These deliverables are not scheduled yet:{" "}
+            {needsDate.map((d) => d.name).join(", ")}. Confirm their due dates on
+            the review screen to schedule them.
+          </p>
+        </div>
+      ) : null}
+
+      {/* Unscheduled */}
+      {unscheduledSteps.length > 0 ? (
+        <div className="rounded-lg bg-zinc-50 p-3 text-sm text-zinc-700">
+          <p className="font-semibold">Unscheduled</p>
+          <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4 text-xs">
+            {unscheduledSteps.map((s) => (
+              <li key={s.id}>
+                {s.title}: {s.unscheduled_hours} h did not fit before the deadline
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {note ? <p className="text-sm text-teal-700">{note}</p> : null}
+
+      {/* Actions */}
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={handleReplan}
+          disabled={busy}
+          className="h-12 rounded-lg bg-teal-700 text-sm font-semibold text-white disabled:opacity-50"
+        >
+          Re-plan from now
+        </button>
+        <Link href="/start" className="text-center text-sm text-teal-700 underline">
+          Make another plan
+        </Link>
+      </div>
+    </section>
+  );
+}
