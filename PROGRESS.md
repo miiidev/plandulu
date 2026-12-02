@@ -1,8 +1,12 @@
-# PROGRESS.md — Assignment Divider
+# PROGRESS.md — Assignment Divider / PlanDulu
 
 Updated at the end of every stage. Stages are defined in the handover
 document (section 14); work one stage at a time and stop for the owner's
 "next" between stages.
+
+**Phase 1 (Stages 1–6) is complete. Phase 2 (next features) is specified
+in `HANDOVER-PHASE2.md`** — features F1–F9, working rules, architecture
+map, and gotchas.
 
 ## Stage checklist
 
