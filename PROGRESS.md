@@ -257,9 +257,15 @@ document (section 14); work one stage at a time and stop for the owner's
 
 - (2026-12-02, Vercel deploy) "Could not save" with
   `PGRST205: Could not find the table 'public.timetables' in the schema
-  cache`: **supabase/schema.sql had never been run** — sign-in works without
-  the tables (Auth only), but saving anything needs them. Fixed by pasting
-  schema.sql into the Supabase SQL Editor and running it once.
+  cache`: the schema WAS in place (tables, all 10 owner-scoped RLS
+  policies, triggers, grants verified via the Supabase MCP) — PostgREST
+  was serving from a stale schema cache. Fixed with
+  `NOTIFY pgrst, 'reload schema'` (run via MCP execute_sql).
+- (2026-12-02) The Supabase MCP in opencode was pointed at an OLD project
+  (wpbknrubjxbdtucigapu, unreachable DB) while the app uses a different
+  project. Fixed by updating project_ref in
+  ~/.config/opencode/opencode.json (backup: opencode.json.bak-before-
+  project-switch) and re-authenticating via /mcps.
 
 - (Stage 1) "Unsupported provider: provider is not enabled" on sign-in:
   the Google provider toggle in Supabase (Authentication → Sign In /
