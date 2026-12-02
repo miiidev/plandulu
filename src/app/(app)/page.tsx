@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -49,6 +50,13 @@ export default function HomePage() {
         This is the Stage 1 placeholder page. The timetable, brief, review and
         plan screens arrive in later stages.
       </p>
+
+      <Link
+        href="/timetable"
+        className="flex h-11 items-center justify-center rounded-lg border border-zinc-300 text-sm font-medium"
+      >
+        Set up / edit your timetable →
+      </Link>
 
       {error ? (
         <p role="alert" className="text-sm text-red-600">

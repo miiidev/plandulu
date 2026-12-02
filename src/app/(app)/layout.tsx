@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 // Protected layout for the whole (app) route group.
@@ -21,9 +22,15 @@ export default async function AppLayout({
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-zinc-200 px-4 py-3">
-        <span className="text-sm font-semibold tracking-tight">
-          Assignment Divider
-        </span>
+        <div className="mx-auto flex w-full max-w-md items-center justify-between">
+          <span className="text-sm font-semibold tracking-tight">
+            Assignment Divider
+          </span>
+          <nav className="flex gap-4 text-xs font-medium text-teal-700">
+            <Link href="/">Home</Link>
+            <Link href="/timetable">Timetable</Link>
+          </nav>
+        </div>
       </header>
       <main className="mx-auto w-full max-w-md flex-1 px-4 py-6">
         {children}

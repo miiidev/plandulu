@@ -7,13 +7,12 @@ document (section 14); work one stage at a time and stop for the owner's
 ## Stage checklist
 
 - [x] **Stage 1: Foundation** — DONE, accepted by owner.
-- [ ] **Stage 2: Scheduler** — DONE (code), waiting for owner acceptance.
-  src/lib/schedule/{types,time,freeTime,allocate,layout,schedule,move}.ts,
-  tests for the free-time function, Examples A–D (plus skipped-timetable,
-  partial today, re-plan, finished steps, no-confirmed-date cases) and Move,
-  and the development-only page /dev/scheduler (presets A–F, JSON editor,
-  Run, per-session Move buttons).
-- [ ] Stage 3: Timetable — not started.
+- [x] **Stage 2: Scheduler** — DONE, accepted by owner.
+- [ ] **Stage 3: Timetable** — DONE (code), waiting for owner acceptance.
+  Timetable screen (week tabs, class add/edit/delete, copy to other days,
+  study window, max hours, Skip for now, validation) at /timetable,
+  timetableRepo (load + upsert), post-login routing to /timetable for
+  first-time users, nav link, tests for the pure validation module.
 - [ ] Stage 4: AI + Start + Review — not started.
 - [ ] Stage 5: Plan — not started.
 - [ ] Stage 6: Backup, polish, security — not started.
@@ -53,6 +52,29 @@ document (section 14); work one stage at a time and stop for the owner's
   block; now a piece keeps filling the same block (sessions ≤ 2h each)
   before moving to the next block.
 
+## Decisions made (Stage 3)
+
+- Post-login routing (handover section 5): the OAuth callback exchanges the
+  code, then loads the timetable row — no row yet (first-time user) →
+  /timetable; has a row → "/" for now (the /start target arrives in
+  Stage 4). A DB error during this check defaults to /timetable.
+- Timetable screen: server component loads the row (via timetableRepo with
+  the server Supabase client) and passes it to a client editor; saves go
+  through the browser client. The repo works with either client.
+- "Skip for now" saves a clean skipped timetable (defaults, no classes).
+  Adding or editing any class flips `skipped` back to false before saving.
+  A skipped timetable shows a banner explaining the default hours.
+- "Copy to other days" REPLACES the selected target days' classes with
+  copies (fresh ids) of the active day's classes.
+- All edits are local until "Save timetable"; save validates the whole
+  timetable (window, max hours, per-class times, per-day overlaps) and only
+  then upserts.
+- A stored timetable row that fails Zod validation is treated as "no
+  timetable" (screen starts from defaults) rather than crashing.
+- daysOff / busy remain data-only fields for later stages — no UI for them
+  in Stage 3, per the handover's screen list (one-off busy blocks UI is a
+  "later stage" feature).
+
 ## Decisions made (Stage 1)
 
 - **Next.js 16.4.6** was installed, so the session-refresh file is
@@ -85,6 +107,35 @@ document (section 14); work one stage at a time and stop for the owner's
 
 - None blocking. Owner to confirm Google sign-in works on a real phone
   (Stage 1) and to try the scheduler lab (Stage 2).
+
+## Setup gotchas hit so far
+
+- (Stage 1) "Unsupported provider: provider is not enabled" on sign-in:
+  the Google provider toggle in Supabase (Authentication → Sign In /
+  Providers) must be enabled AND the credentials saved — the toggle alone
+  does not stick. Diagnose with
+  `https://<project-ref>.supabase.co/auth/v1/authorize?provider=google`
+  directly in the browser; if that still errors, it is a Supabase config
+  issue, not the app.
+
+## How to try Stage 3 (owner)
+
+1. `npm run dev` → sign in → you should land on **/timetable** (first-time
+   user with no timetable row).
+2. Add a couple of your real classes (name, start, end), try adding one
+   that overlaps an existing one (must show "Overlaps …" and refuse), try
+   end-before-start (refused).
+3. Try "Copy Mon to other days…" — check Tue/Thu, Copy: those days now
+   hold the same classes; re-check Tue tab.
+4. Set your study window and max hours per day; save. You should see
+   "Saved ✓".
+5. Reload the page (or sign out and in again): your timetable is still
+   there. If you deployed to Vercel, sign in from another device/phone and
+   confirm you see the same timetable (that is the Stage 3 acceptance).
+6. Try "Skip for now": banner appears, sign out/in → you land on "/" not
+   /timetable (a timetable row now exists).
+7. Visit /dev/scheduler and swap the timetable JSON for your real one to
+   see your actual free time being used.
 
 ## How to try Stage 2 (owner)
 
