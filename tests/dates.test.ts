@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { formatHhmm, formatYMD, isValidHhmm, isValidYMD } from "@/lib/dates";
+import {
+  addDays,
+  daysBetween,
+  formatHhmm,
+  formatYMD,
+  isValidHhmm,
+  isValidYMD,
+  weekday,
+} from "@/lib/dates";
 
 describe("formatYMD", () => {
   it("formats a date as 'Fri 18 Dec'", () => {
@@ -30,6 +38,27 @@ describe("formatHhmm", () => {
   it("rejects invalid times", () => {
     expect(() => formatHhmm("25:00")).toThrow();
     expect(() => formatHhmm("9am")).toThrow();
+  });
+});
+
+describe("addDays / weekday / daysBetween", () => {
+  it("adds and subtracts whole days", () => {
+    expect(addDays("2026-12-18", -1)).toBe("2026-12-17");
+    expect(addDays("2026-11-30", 1)).toBe("2026-12-01");
+  });
+
+  it("uses Monday = 0 … Sunday = 6", () => {
+    // From the handover: 1 Dec 2026 is Tuesday, 5 Dec is Saturday.
+    expect(weekday("2026-12-01")).toBe(1);
+    expect(weekday("2026-12-03")).toBe(3); // Thursday
+    expect(weekday("2026-12-05")).toBe(5); // Saturday
+    expect(weekday("2026-12-06")).toBe(6); // Sunday
+  });
+
+  it("counts whole calendar days between dates", () => {
+    expect(daysBetween("2026-12-03", "2026-12-07")).toBe(4);
+    expect(daysBetween("2026-12-07", "2026-12-03")).toBe(-4);
+    expect(daysBetween("2026-12-03", "2026-12-03")).toBe(0);
   });
 });
 

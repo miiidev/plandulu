@@ -6,15 +6,52 @@ document (section 14); work one stage at a time and stop for the owner's
 
 ## Stage checklist
 
-- [ ] **Stage 1: Foundation** — DONE (code), waiting for owner acceptance.
-  Project setup, Tailwind, Zod, date-fns, Vitest, AGENTS.md, PROGRESS.md,
-  .env.example, schema.sql, Supabase client/server helpers, Google sign-in,
-  protected layout, /api/health, PWA files, README.
-- [ ] Stage 2: Scheduler — not started.
+- [x] **Stage 1: Foundation** — DONE, accepted by owner.
+- [ ] **Stage 2: Scheduler** — DONE (code), waiting for owner acceptance.
+  src/lib/schedule/{types,time,freeTime,allocate,layout,schedule,move}.ts,
+  tests for the free-time function, Examples A–D (plus skipped-timetable,
+  partial today, re-plan, finished steps, no-confirmed-date cases) and Move,
+  and the development-only page /dev/scheduler (presets A–F, JSON editor,
+  Run, per-session Move buttons).
 - [ ] Stage 3: Timetable — not started.
 - [ ] Stage 4: AI + Start + Review — not started.
 - [ ] Stage 5: Plan — not started.
 - [ ] Stage 6: Backup, polish, security — not started.
+
+## Decisions made (Stage 2)
+
+- Shared data shapes (TimetableData, Session + scheduler slices of PlanData)
+  are defined once in `src/lib/schedule/types.ts` (TypeScript + Zod), as the
+  handover requires; every other module imports from there.
+- `now` is passed in as an HH:MM string on `today`; nothing in the scheduler
+  reads the clock, so tests are deterministic.
+- Kept sessions (done sessions of unfinished steps, all sessions of finished
+  or needsDate steps) are treated as "reserved": they reduce a day's free
+  time AND their hours count toward that day's maxHoursPerDay, so re-plans
+  never exceed the daily cap. (The spec fixes capacity as
+  min(maxHoursPerDay, usableHours); this keeps that formula honest when
+  work is already done on a day.)
+- A step whose deliverable_id points at a non-existent deliverable is
+  treated like a null deliverable (nearest confirmed due date).
+- Steps with NO confirmed deliverable at all keep their unscheduled_hours =
+  remaining hours and produce no overload entry (overload is per
+  deliverable).
+- Session ids are "{stepId}-{n}"; numbering continues after kept sessions so
+  re-plans never collide.
+- Layout snaps free-block starts up / ends down to the 15-minute grid; piece
+  hour totals are snapped to the nearest quarter hour. Sub-30-minute
+  remainders become unscheduled leftover (pieces under 30 minutes cannot
+  form a session at all).
+- Move: the moved session keeps its id and duration, and lands on the
+  15-minute grid. Move subtracts all OTHER sessions from free time and
+  checks the day's capacity (min(maxHours, usable) ≥ other sessions' hours
+  + this session).
+- /dev/scheduler returns 404 in production (NODE_ENV gate) and is excluded
+  from the nav; presets cover the handover's examples A–D plus a skipped
+  timetable and a re-plan scenario.
+- Bug found by tests and fixed: layout placed only one session per free
+  block; now a piece keeps filling the same block (sessions ≤ 2h each)
+  before moving to the next block.
 
 ## Decisions made (Stage 1)
 
@@ -46,7 +83,24 @@ document (section 14); work one stage at a time and stop for the owner's
 
 ## Open questions
 
-- None blocking. Owner to confirm Google sign-in works on a real phone.
+- None blocking. Owner to confirm Google sign-in works on a real phone
+  (Stage 1) and to try the scheduler lab (Stage 2).
+
+## How to try Stage 2 (owner)
+
+1. `npm run dev`, then open http://localhost:3000/dev/scheduler
+   (development only — 404 in production and on Vercel).
+2. Load preset "A: normal" → Run. You should see the exact sessions from
+   the handover: Fri s1 08:00–09:00; Sat s1 08:00–10:00, s2 10:00–12:00;
+   Sun s2 08:00–10:00, s3 10:00–12:00.
+3. Try presets B (overload banner, 16 h short), C (sessions avoid the
+   14:00–16:00 class), D (needsDate, null deliverable, splits), E (skipped
+   timetable: 4 h weekend days), F (re-plan keeps the done session).
+4. Edit any JSON field (add a class, change `now`, change `maxHoursPerDay`,
+   mark sessions done) and Run again.
+5. Click Move on any session: it jumps to the next free slot before the
+   deadline (respecting classes, busy blocks, other sessions and the daily
+   max), or shows "No free time before the deadline".
 
 ## Owner manual steps (do these to accept Stage 1)
 
