@@ -30,6 +30,27 @@ export interface LoadedPlan {
   data: PlanData;
 }
 
+/** Every plan with its full document (for backups), newest first. */
+export async function loadAllPlans(
+  supabase: SupabaseClient,
+): Promise<LoadedPlan[]> {
+  const { data, error } = await supabase
+    .from("plans")
+    .select("id, title, data")
+    .order("updated_at", { ascending: false });
+  if (error) {
+    throw new Error("Could not load your plans.");
+  }
+  const out: LoadedPlan[] = [];
+  for (const row of data ?? []) {
+    const parsed = planDataSchema.safeParse(row.data);
+    if (parsed.success) {
+      out.push({ id: row.id, title: row.title, data: parsed.data });
+    }
+  }
+  return out;
+}
+
 /** One plan by id; null when it does not exist or fails validation. */
 export async function loadPlan(
   supabase: SupabaseClient,

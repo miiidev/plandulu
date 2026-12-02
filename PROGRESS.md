@@ -11,13 +11,13 @@ document (section 14); work one stage at a time and stop for the owner's
 - [x] **Stage 3: Timetable** — DONE, accepted by owner.
 - [ ] **Stage 4: AI + Start + Review** — DONE (code), awaiting owner
   acceptance.
-- [ ] **Stage 5: Plan** — DONE (code), waiting for owner acceptance.
-  planRepo (list/load/create/update), Review now saves the scheduled plan
-  and opens /plan, Plan screen (overload banner with suggestions, Overdue/
-  Today/Upcoming(14 d)/Later collapsed, tick, Move, per-deliverable
-  progress, Needs a date + Unscheduled sections, Re-plan from now, plan
-  switcher).
-- [ ] Stage 6: Backup, polish, security — not started.
+- [ ] **Stage 5: Plan** — DONE (code), awaiting owner acceptance.
+- [ ] **Stage 6: Backup, polish, security** — DONE (code), waiting for owner
+  acceptance. Settings screen (edit timetable link, Export/Import backup
+  with summary + confirm, Delete my data with confirm and "usage counters
+  are kept" copy, Sign out, last-backup note with 7-day nudge), backup
+  module + tests, security headers, nav/header polish for 390 px, security
+  greps clean.
 
 ## Decisions made (Stage 2)
 
@@ -133,6 +133,60 @@ document (section 14); work one stage at a time and stop for the owner's
 - The 20-plan limit surfaces as a friendly message on save (deleting plans
   arrives with Settings in Stage 6).
 
+## Decisions made (Stage 6)
+
+- Backup format exactly as specced: assignment-divider-backup-YYYY-MM-DD
+  (Malaysian date).json, { version: 1, exportedAt, timetable, plans }.
+  Export records "last backup" in localStorage (lost is fine).
+- Import: Zod-validated, shows a summary, confirms before REPLACING data
+  (delete all plans -> insert imported, upsert or delete the timetable).
+  Pre-checks: at most 20 plans and no duplicate plan ids. A mid-import
+  failure leaves a partially-replaced state with an honest message (the
+  client cannot do this atomically without a server function; acceptable
+  at this scale — re-import or use the exported backup to recover).
+- "Delete my data" deletes plans + timetables only; ai_usage is untouched
+  (no delete policy exists), and the copy says "Usage counters are kept."
+- Security headers: nosniff, Referrer-Policy, X-Frame-Options DENY,
+  Permissions-Policy, HSTS. A strict CSP is intentionally NOT set (Next.js
+  nonce plumbing is easy to break; noted as a possible enhancement).
+- Nav gained Settings; header wraps at 390 px.
+
+## Security checklist (handover section 10) — verified status
+
+- [x] Service role key appears nowhere in the code (git grep clean; only
+      documentation mentions telling you never to use it).
+- [x] `.env.local` is git-ignored (`git check-ignore .env.local` passes);
+      `.env.example` contains names/defaults only.
+- [x] No secrets in git history (grep of tracked files clean).
+- [x] The brief is never logged, stored or returned in errors: /api/plan
+      and lib/ai return opaque codes; no console logging of brief/model
+      output anywhere (grep for console.log in src/ is empty).
+- [x] AI route rejects unauthenticated requests (401 via getUser) and
+      enforces the daily limit (ai_usage count, insert before the call).
+- [x] The limit cannot be reset by users: ai_usage has no update/delete
+      policy and no client code deletes from it.
+- [x] Row Level Security: every table has owner-scoped policies; anon has
+      no privileges. **Owner to verify with two Google accounts** (see
+      below).
+- [x] Security headers set in next.config.ts; no inline secrets.
+- [ ] OWNER: two-account test — sign in as account A, create a plan and
+      timetable; sign in as account B (e.g. coursemate) and confirm B sees
+      only their own (empty) data, and cannot open A's plan by URL
+      (/plan?id=<A's plan id> shows B's plans instead — the plan is not
+      loaded for another user).
+
+## Final deployment checklist (handover section 12)
+
+- [ ] GitHub repo pushed with all 6 stage commits.
+- [ ] Vercel project deployed with ALL env vars set (2 Supabase + 6
+      OpenRouter/limit).
+- [ ] Supabase Site URL + Redirect URLs updated to the Vercel domain.
+- [ ] Google OAuth consent screen updated if needed (redirect URI stays
+      the Supabase callback).
+- [ ] Signed in on a real phone; added to home screen (Android + iOS).
+- [ ] maxDuration 60 accepted on the Hobby plan (deploy logs show it).
+- [ ] Section 2 "definition of done" walkthrough on the phone.
+
 ## Decisions made (Stage 1)
 
 - **Next.js 16.4.6** was installed, so the session-refresh file is
@@ -176,6 +230,30 @@ document (section 14); work one stage at a time and stop for the owner's
   directly in the browser; if that still errors, it is a Supabase config
   issue, not the app.
 
+## How to try Stage 6 (owner)
+
+1. **Export**: sign in → Settings → "Export backup" → a file
+   `assignment-divider-backup-<today>.json` downloads. "Last backup:
+   today" appears.
+2. **Import**: change or delete something (e.g. delete a plan via Delete
+   my data, or edit your timetable), then Settings → Import backup →
+   pick the file → you see a summary ("N plans · timetable with X
+   classes") → "Replace my data" → your plans and timetable are restored
+   exactly. Try an invalid .json file too — it must be refused.
+3. **Delete my data**: Settings → "Delete my data" → confirm → plans and
+   timetable gone (timetable screen empty again); usage counters are kept
+   (your AI requests today still count).
+4. **Backup nudge**: "Last backup: never" shows until the first export;
+   after 7 days a nudge appears (localStorage — clearing browser data
+   resets it, which is fine).
+5. **Security headers**: `curl -sI https://<vercel-domain>` should show
+   X-Content-Type-Options, Referrer-Policy, X-Frame-Options,
+   Permissions-Policy and Strict-Transport-Security.
+6. **Two-account test** (the last unchecked security item): see the
+   security checklist above.
+7. **Mobile**: walk the whole flow at 390 px width (Chrome dev tools or
+   your phone) — no horizontal scrolling, all buttons ≥ 44 px.
+
 ## How to try Stage 5 (owner)
 
 The full end-to-end flow (this is the Stage 5 acceptance):
@@ -201,7 +279,7 @@ https://openrouter.ai (sign in → Keys → Create key), then add to
 `.env.local` (never commit it):
 
 ```
-OPENROUTER_API_KEY=sk-or-...
+OPENROUTER_API_KEY=<your OpenRouter key, starts with sk-or- but do not paste it anywhere in the repo>
 ```
 
 (Optional: `OPENROUTER_MODEL`, `OPENROUTER_FALLBACK_MODEL`,

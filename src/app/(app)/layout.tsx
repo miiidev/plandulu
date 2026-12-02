@@ -22,15 +22,16 @@ export default async function AppLayout({
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-zinc-200 px-4 py-3">
-        <div className="mx-auto flex w-full max-w-md items-center justify-between">
+        <div className="mx-auto flex w-full max-w-md flex-wrap items-center justify-between gap-y-1">
           <span className="text-sm font-semibold tracking-tight">
             Assignment Divider
           </span>
-          <nav className="flex gap-4 text-xs font-medium text-teal-700">
+          <nav className="flex gap-3 text-xs font-medium text-teal-700">
             <Link href="/">Home</Link>
             <Link href="/plan">Plan</Link>
             <Link href="/start">Start</Link>
             <Link href="/timetable">Timetable</Link>
+            <Link href="/settings">Settings</Link>
           </nav>
         </div>
       </header>
