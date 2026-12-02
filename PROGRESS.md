@@ -202,23 +202,22 @@ document (section 14); work one stage at a time and stop for the owner's
 
 ## Final deployment checklist (handover section 12, Cloudflare version)
 
-- [ ] GitHub repo pushed with all commits.
-- [ ] Cloudflare: Workers & Pages → Create → Import the GitHub repo
-      (production branch `master`), Worker name **plandulu** (must match
-      wrangler.jsonc).
-- [ ] Workers Builds → Settings → Build variables and secrets: set
-      NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY
-      (needed at build time).
-- [ ] Worker → Settings → Variables and Secrets (runtime):
-      OPENROUTER_API_KEY (as Secret), OPENROUTER_BASE_URL,
-      OPENROUTER_MODEL, OPENROUTER_FALLBACK_MODEL, OPENROUTER_DENY_TRAINING,
-      AI_DAILY_LIMIT_PER_USER.
+- [x] GitHub repo pushed: https://github.com/miiidev/plandulu
+- [x] Cloudflare Workers Builds connected (build command
+      `npx opennextjs-cloudflare build`, deploy `npx wrangler deploy`).
+- [x] Runtime vars live in wrangler.jsonc (non-secret); deployed and bound.
+- [x] **DEPLOYED 2026-12-02: https://plandulu.ahmad-syahmi3211.workers.dev**
+- [ ] Owner: verify OPENROUTER_API_KEY is set as a Secret on the Worker
+      (Settings → Variables and Secrets) — it is the only env var that does
+      NOT live in the repo.
+- [ ] Owner: verify the two NEXT_PUBLIC_* Build variables are set (Build
+      settings) — if they were added after a build, retrigger a build.
 - [ ] Supabase → Authentication → URL Configuration: Site URL = the
-      workers.dev domain; Redirect URLs: `http://localhost:3000/**` and
-      `https://plandulu.<subdomain>.workers.dev/**`.
+      workers.dev URL; Redirect URLs: keep `http://localhost:3000/**` and
+      add `https://plandulu.ahmad-syahmi3211.workers.dev/**`.
 - [ ] Sign in on a real phone; add to home screen (Android + iOS).
-- [ ] Watch the first deploy logs for the proxy.ts experimental warning
-      and confirm sign-in/refresh works (sessions survive reloads).
+- [ ] Confirm sessions survive page reloads (the experimental proxy works
+      in production).
 - [ ] Section 2 "definition of done" walkthrough on the phone.
 
 ## Decisions made (Stage 1)
