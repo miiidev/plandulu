@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "main": ".open-next/worker.js",
-  "name": "assignment-divider",
+  "name": "plandulu",
   "compatibility_date": "2026-12-03",
   "compatibility_flags": [
     // Enable Node.js APIs (required by @opennextjs/cloudflare).

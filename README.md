@@ -73,7 +73,7 @@ You only do this once. Detailed click-by-click steps are maintained in
    "Deploying to Cloudflare" below) and let Workers Builds deploy on every
    push. Alternatively, from a machine with `wrangler` logged in:
    `npm run deploy`.
-6. **On your phone**: open the `https://assignment-divider.<your-subdomain>.workers.dev`
+6. **On your phone**: open the `https://plandulu.<your-subdomain>.workers.dev`
    link, sign in, and use the browser's "Add to Home screen" to install it
    as a PWA.
 

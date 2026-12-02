@@ -204,9 +204,8 @@ document (section 14); work one stage at a time and stop for the owner's
 
 - [ ] GitHub repo pushed with all commits.
 - [ ] Cloudflare: Workers & Pages → Create → Import the GitHub repo
-      (production branch). Build command stays the default
-      (`npx opennextjs-cloudflare build`? Workers Builds auto-detects
-      Next.js via the adapter).
+      (production branch `master`), Worker name **plandulu** (must match
+      wrangler.jsonc).
 - [ ] Workers Builds → Settings → Build variables and secrets: set
       NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY
       (needed at build time).
@@ -216,7 +215,7 @@ document (section 14); work one stage at a time and stop for the owner's
       AI_DAILY_LIMIT_PER_USER.
 - [ ] Supabase → Authentication → URL Configuration: Site URL = the
       workers.dev domain; Redirect URLs: `http://localhost:3000/**` and
-      `https://assignment-divider.<subdomain>.workers.dev/**`.
+      `https://plandulu.<subdomain>.workers.dev/**`.
 - [ ] Sign in on a real phone; add to home screen (Android + iOS).
 - [ ] Watch the first deploy logs for the proxy.ts experimental warning
       and confirm sign-in/refresh works (sessions survive reloads).
