@@ -19,9 +19,9 @@ const PRESETS: Record<string, () => ScheduleInput> = {
   "A: normal": () => ({
     deliverables: [{ id: "d1", name: "Report", due_date: "2026-12-07", due_time: null, date_confirmed: true }],
     steps: [
-      { id: "s1", order: 1, title: "Collect sources", est_hours: 3, deliverable_id: "d1", done: false, sessions: [], unscheduled_hours: 0 },
-      { id: "s2", order: 2, title: "Draft", est_hours: 4, deliverable_id: "d1", done: false, sessions: [], unscheduled_hours: 0 },
-      { id: "s3", order: 3, title: "Proofread", est_hours: 2, deliverable_id: "d1", done: false, sessions: [], unscheduled_hours: 0 },
+      { id: "s1", order: 1, title: "Collect sources", est_hours: 3, linked_criterion: null, deliverable_id: "d1", uncertain: false, done: false, sessions: [], unscheduled_hours: 0 },
+      { id: "s2", order: 2, title: "Draft", est_hours: 4, linked_criterion: null, deliverable_id: "d1", uncertain: false, done: false, sessions: [], unscheduled_hours: 0 },
+      { id: "s3", order: 3, title: "Proofread", est_hours: 2, linked_criterion: null, deliverable_id: "d1", uncertain: false, done: false, sessions: [], unscheduled_hours: 0 },
     ],
     timetable: {
       version: 1, skipped: false, studyWindow: { start: "08:00", end: "22:00" },
@@ -32,8 +32,8 @@ const PRESETS: Record<string, () => ScheduleInput> = {
   "B: overload": () => ({
     deliverables: [{ id: "d1", name: "Essay", due_date: "2026-12-04", due_time: null, date_confirmed: true }],
     steps: [1, 2, 3, 4, 5].map((n) => ({
-      id: `s${n}`, order: n, title: `Step ${n}`, est_hours: 4, deliverable_id: "d1",
-      done: false, sessions: [], unscheduled_hours: 0,
+      id: `s${n}`, order: n, title: `Step ${n}`, est_hours: 4, linked_criterion: null,
+      deliverable_id: "d1", uncertain: false, done: false, sessions: [], unscheduled_hours: 0,
     })),
     timetable: {
       version: 1, skipped: false, studyWindow: { start: "08:00", end: "22:00" },
@@ -43,7 +43,7 @@ const PRESETS: Record<string, () => ScheduleInput> = {
   }),
   "C: class blocks": () => ({
     deliverables: [{ id: "d1", name: "Report", due_date: "2026-12-04", due_time: null, date_confirmed: true }],
-    steps: [{ id: "s1", order: 1, title: "Write", est_hours: 4, deliverable_id: "d1", done: false, sessions: [], unscheduled_hours: 0 }],
+    steps: [{ id: "s1", order: 1, title: "Write", est_hours: 4, linked_criterion: null, deliverable_id: "d1", uncertain: false, done: false, sessions: [], unscheduled_hours: 0 }],
     timetable: {
       version: 1, skipped: false, studyWindow: { start: "08:00", end: "22:00" },
       maxHoursPerDay: 4,
@@ -58,9 +58,9 @@ const PRESETS: Record<string, () => ScheduleInput> = {
       { id: "d2", name: "Slides", due_date: "2026-12-08", due_time: null, date_confirmed: false },
     ],
     steps: [
-      { id: "a1", order: 1, title: "Report body", est_hours: 6, deliverable_id: "d1", done: false, sessions: [], unscheduled_hours: 0 },
-      { id: "b1", order: 2, title: "Slides", est_hours: 3, deliverable_id: "d2", done: false, sessions: [], unscheduled_hours: 0 },
-      { id: "c1", order: 3, title: "Shared reading", est_hours: 5, deliverable_id: null, done: false, sessions: [], unscheduled_hours: 0 },
+      { id: "a1", order: 1, title: "Report body", est_hours: 6, linked_criterion: null, deliverable_id: "d1", uncertain: false, done: false, sessions: [], unscheduled_hours: 0 },
+      { id: "b1", order: 2, title: "Slides", est_hours: 3, linked_criterion: null, deliverable_id: "d2", uncertain: false, done: false, sessions: [], unscheduled_hours: 0 },
+      { id: "c1", order: 3, title: "Shared reading", est_hours: 5, linked_criterion: null, deliverable_id: null, uncertain: false, done: false, sessions: [], unscheduled_hours: 0 },
     ],
     timetable: {
       version: 1, skipped: false, studyWindow: { start: "08:00", end: "22:00" },
@@ -70,7 +70,7 @@ const PRESETS: Record<string, () => ScheduleInput> = {
   }),
   "E: skipped timetable": () => ({
     deliverables: [{ id: "d1", name: "Report", due_date: "2026-12-07", due_time: null, date_confirmed: true }],
-    steps: [{ id: "s1", order: 1, title: "Write", est_hours: 8, deliverable_id: "d1", done: false, sessions: [], unscheduled_hours: 0 }],
+    steps: [{ id: "s1", order: 1, title: "Write", est_hours: 8, linked_criterion: null, deliverable_id: "d1", uncertain: false, done: false, sessions: [], unscheduled_hours: 0 }],
     timetable: {
       version: 1, skipped: true, studyWindow: { start: "08:00", end: "22:00" },
       maxHoursPerDay: 4, classes: [], daysOff: [], busy: [],
@@ -80,7 +80,8 @@ const PRESETS: Record<string, () => ScheduleInput> = {
   "F: re-plan": () => ({
     deliverables: [{ id: "d1", name: "Report", due_date: "2026-12-05", due_time: null, date_confirmed: true }],
     steps: [{
-      id: "s1", order: 1, title: "Draft", est_hours: 6, deliverable_id: "d1", done: false,
+      id: "s1", order: 1, title: "Draft", est_hours: 6, linked_criterion: null,
+      deliverable_id: "d1", uncertain: false, done: false,
       sessions: [
         { id: "s1-1", date: "2026-12-03", start: "08:00", end: "10:00", done: true },
         { id: "s1-2", date: "2026-12-03", start: "13:00", end: "14:00", done: false },

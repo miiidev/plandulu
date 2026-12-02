@@ -8,12 +8,13 @@ document (section 14); work one stage at a time and stop for the owner's
 
 - [x] **Stage 1: Foundation** — DONE, accepted by owner.
 - [x] **Stage 2: Scheduler** — DONE, accepted by owner.
-- [ ] **Stage 3: Timetable** — DONE (code), waiting for owner acceptance.
-  Timetable screen (week tabs, class add/edit/delete, copy to other days,
-  study window, max hours, Skip for now, validation) at /timetable,
-  timetableRepo (load + upsert), post-login routing to /timetable for
-  first-time users, nav link, tests for the pure validation module.
-- [ ] Stage 4: AI + Start + Review — not started.
+- [x] **Stage 3: Timetable** — DONE, accepted by owner.
+- [ ] **Stage 4: AI + Start + Review** — DONE (code), waiting for owner
+  acceptance. /api/plan (auth, Zod validation, daily limit, ai_usage row,
+  OpenRouter only), src/lib/ai/{systemPrompt,schema,parse,quotes,providers,
+  plan,toPlanData}.ts with tests, the Start screen, the Review screen
+  (deliverables with confirm badges, step editor with reorder, warnings and
+  rubric collapsed, schedule PREVIEW), and manual mode.
 - [ ] Stage 5: Plan — not started.
 - [ ] Stage 6: Backup, polish, security — not started.
 
@@ -75,6 +76,37 @@ document (section 14); work one stage at a time and stop for the owner's
   in Stage 3, per the handover's screen list (one-off busy blocks UI is a
   "later stage" feature).
 
+## Decisions made (Stage 4)
+
+- The route inserts the ai_usage row AFTER the limit check and BEFORE the
+  provider call (model = primary), so a request that reaches the provider
+  always counts even if the AI then fails. A missing OPENROUTER_API_KEY
+  returns the ai_failed/manual fallback WITHOUT inserting a row (the
+  request never reaches a provider).
+- Errors are opaque codes only ("limit", "ai_failed", "invalid", plus one
+  friendly message for validation); HTTP statuses 401/400/429/502. The
+  brief and model output are never logged or returned.
+- Zod 4 note: lenient optional fields use `.nullish().transform(...)` —
+  `z.union([..., z.undefined()]).transform()` marks keys required.
+  Numeric-string coercion for order/est_hours/weight_percent, numeric
+  word_count → string, missing nullable fields → null, missing booleans →
+  false, missing arrays → empty. Dates/times stay strict.
+- Review's "Looks good, schedule it" runs the scheduler client-side and
+  shows a PREVIEW (sessions, overload, needsDate). Saving the plans row and
+  the Plan screen are Stage 5 — the button will be rewired then.
+- The pending plan travels Start → Review via sessionStorage ("pending-
+  plan": { title, data }); Review falls back to a blank manual plan when
+  nothing is stored (that IS manual mode). The stored plan is re-read on
+  refresh; it will be cleared when the plan is saved (Stage 5).
+- Deliverable editing: changing a date/time the student set marks it
+  date_confirmed; the amber "Assumed or missing, please confirm" badge
+  shows while (due_date_assumed || no date) && !date_confirmed, with a
+  Confirm button. Unconfirmed deliverables are not scheduled (needsDate).
+- scheduleIt() falls back to the default timetable rules when the timetable
+  row can't be loaded, and uses Malaysian "now".
+- ScheduleStep gained linked_criterion and uncertain so it matches PlanData
+  steps (the scheduler ignores them).
+
 ## Decisions made (Stage 1)
 
 - **Next.js 16.4.6** was installed, so the session-refresh file is
@@ -117,6 +149,39 @@ document (section 14); work one stage at a time and stop for the owner's
   `https://<project-ref>.supabase.co/auth/v1/authorize?provider=google`
   directly in the browser; if that still errors, it is a Supabase config
   issue, not the app.
+
+## How to try Stage 4 (owner)
+
+**One-time setup for the AI:** get an OpenRouter key at
+https://openrouter.ai (sign in → Keys → Create key), then add to
+`.env.local` (never commit it):
+
+```
+OPENROUTER_API_KEY=sk-or-...
+```
+
+(Optional: `OPENROUTER_MODEL`, `OPENROUTER_FALLBACK_MODEL`,
+`OPENROUTER_DENY_TRAINING=true`, `AI_DAILY_LIMIT_PER_USER` — defaults are
+in `.env.example`.) Restart `npm run dev` after editing.
+
+1. Sign in → /start → paste your real 18 December brief → "Make my plan".
+   Wait up to a minute ("This can take up to a minute.").
+2. Review: check deliverables (badge "Assumed or missing, please confirm"
+   on guessed dates — set/confirm them), edit step titles/hours, reorder
+   with ↑/↓, assign steps to deliverables, open Warnings and Rubric
+   (unverified quotes marked), then "Looks good, schedule it" → PREVIEW of
+   sessions/overload (saving + the Plan screen arrive in Stage 5).
+3. Manual mode: /start → "Fill it in myself" → add deliverables and steps
+   yourself → schedule preview works the same. Also what you see if the AI
+   fails/limit is hit.
+4. Daily limit: set `AI_DAILY_LIMIT_PER_USER=1` in `.env.local`, restart,
+   make one plan, then try again — you should get the limit message with
+   the manual option. Reset for testing: Supabase dashboard → SQL editor
+   → `delete from ai_usage where user_id = auth.uid();` won't work in the
+   SQL editor (no auth context) — instead
+   `truncate table ai_usage;` in the dashboard (dev only).
+5. AI disabled: remove OPENROUTER_API_KEY → "Make my plan" → friendly
+   failure offering manual mode.
 
 ## How to try Stage 3 (owner)
 

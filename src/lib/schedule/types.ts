@@ -95,7 +95,11 @@ export interface ScheduleStep {
   order: number;
   title: string;
   est_hours: number;
+  /** Rubric criterion this step mainly serves (AI or manual). */
+  linked_criterion: string | null;
   deliverable_id: string | null;
+  /** The model was unsure about the estimate. */
+  uncertain: boolean;
   done: boolean;
   sessions: Session[];
   unscheduled_hours: number;
@@ -134,3 +138,59 @@ export interface Piece {
   stepOrder: number;
   hours: number;
 }
+
+// ---------------------------------------------------------------------------
+// PlanData (full shape; stored as jsonb in the plans table)
+// ---------------------------------------------------------------------------
+
+export const deliverableSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(300),
+  due_date: ymdSchema.nullable(),
+  due_time: hhmmSchema.nullable(),
+  /** Set by the AI when it had to work the date out. */
+  due_date_assumed: z.boolean(),
+  /** The student confirmed or set the date. */
+  date_confirmed: z.boolean(),
+  weight_percent: z.number().nullable(),
+});
+
+export const rubricItemSchema = z.object({
+  criterion: z.string().min(1),
+  weight_percent: z.number().nullable(),
+  source_quote: z.string(),
+  quote_unverified: z.boolean().optional(),
+});
+
+export const planStepSchema = z.object({
+  id: z.string().min(1),
+  order: z.number(),
+  title: z.string().min(1).max(300),
+  est_hours: z.number().positive(),
+  linked_criterion: z.string().nullable(),
+  deliverable_id: z.string().nullable(),
+  uncertain: z.boolean(),
+  /** Used when a step has no sessions. */
+  done: z.boolean(),
+  sessions: z.array(sessionSchema),
+  unscheduled_hours: z.number().min(0),
+});
+
+export const planDataSchema = z.object({
+  version: z.literal(1),
+  source: z.enum(["ai", "manual"]),
+  model: z.string().nullable(),
+  deliverables: z.array(deliverableSchema),
+  rubric: z.array(rubricItemSchema),
+  format_requirements: z.object({
+    word_count: z.string().nullable(),
+    citation_style: z.string().nullable(),
+    other: z.string().nullable(),
+  }),
+  warnings: z.array(z.string()),
+  steps: z.array(planStepSchema),
+  settings: z.object({ bufferDays: z.number().int().min(0).max(7) }),
+});
+
+export type Deliverable = z.infer<typeof deliverableSchema>;
+export type PlanData = z.infer<typeof planDataSchema>;

@@ -47,15 +47,22 @@ export default function HomePage() {
       </div>
 
       <p className="text-sm text-zinc-600">
-        This is the Stage 1 placeholder page. The timetable, brief, review and
-        plan screens arrive in later stages.
+        Paste an assignment brief and get a study plan that fits your real
+        free time.
       </p>
+
+      <Link
+        href="/start"
+        className="flex h-11 items-center justify-center rounded-lg bg-teal-700 text-sm font-semibold text-white"
+      >
+        Make my plan →
+      </Link>
 
       <Link
         href="/timetable"
         className="flex h-11 items-center justify-center rounded-lg border border-zinc-300 text-sm font-medium"
       >
-        Set up / edit your timetable →
+        Set up / edit your timetable
       </Link>
 
       {error ? (
