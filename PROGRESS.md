@@ -255,6 +255,12 @@ document (section 14); work one stage at a time and stop for the owner's
 
 ## Setup gotchas hit so far
 
+- (2026-12-02, Vercel deploy) "Could not save" with
+  `PGRST205: Could not find the table 'public.timetables' in the schema
+  cache`: **supabase/schema.sql had never been run** — sign-in works without
+  the tables (Auth only), but saving anything needs them. Fixed by pasting
+  schema.sql into the Supabase SQL Editor and running it once.
+
 - (Stage 1) "Unsupported provider: provider is not enabled" on sign-in:
   the Google provider toggle in Supabase (Authentication → Sign In /
   Providers) must be enabled AND the credentials saved — the toggle alone
