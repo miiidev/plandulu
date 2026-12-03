@@ -1,0 +1,23 @@
+# CODEOWNERS
+#
+# GitHub uses this file to decide WHOSE approval counts on a pull request.
+# Because the ruleset on `master` requires a code-owner review, a pull request
+# can only be merged once @miiidev has approved it.
+#
+# Consequence for the team:
+#   - A teammate CANNOT approve their own pull request (GitHub blocks that).
+#   - A teammate CANNOT approve a teammate's pull request in a way that counts,
+#     because @miiidev is the only code owner. Their approval shows up as a
+#     normal comment and does NOT satisfy the merge requirement.
+#   - Only @miiidev's approval satisfies `require_code_owner_review`.
+#
+# Do not remove this file or edit it in a teammate's branch without the owner
+# reviewing that change.
+
+# Default owner for everything in the repository.
+*                       @miiidev
+
+# Critical surfaces called out explicitly so the intent is obvious.
+/.github/               @miiidev
+/src/lib/               @miiidev
+/tests/                 @miiidev
