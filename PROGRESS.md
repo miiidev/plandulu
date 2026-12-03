@@ -15,8 +15,12 @@ map, and gotchas.
       deployed.
 - [x] **F2: Calendar export (.ics)** — DONE (code), accepted by owner,
       deployed.
-- [x] **F3: "What you're marked on" panel** — DONE (code), awaiting owner
-      acceptance.
+- [x] **F3: "What you're marked on" panel** — DONE (code), accepted by
+      owner, deployed.
+- [x] **F6: Anonymous try-first sign-in** — DONE (code), awaiting owner
+      acceptance. **Owner manual step: enable anonymous sign-ins**
+      (Supabase → Authentication → Sign In / Providers → Anonymous →
+      Enable, then Save).
 - [ ] **F5: Second brief in the same plan** — OWNER APPROVED the
       Review-level merge design (2026-12-03): "Add another brief" on Review
       re-runs the AI read and merges NEW deliverables/steps into the
@@ -25,6 +29,35 @@ map, and gotchas.
       auto-merge by name; one document per plan. Not built yet.
 - [ ] F6, F7, F5, F8, F9 — not started. F9 needs a scope decision
       (in-app banner vs real push) before any work.
+
+## Decisions made (Phase 2, F6)
+
+- Login screen gained "Try without an account" (`signInAnonymously()`),
+  below "Continue with Google". On success the routing mirrors the OAuth
+  callback exactly (no timetable row → /timetable; has one → /), so a
+  returning trial user lands in the right place. Loading state is now per
+  button (`loadingKind`), both disabled while either flow runs.
+- Copy states the important part: the trial has its own account, and
+  linking Google later KEEPS everything (same auth.uid → same RLS-scoped
+  rows).
+- Settings gained a "You're on a trial" section (teal, only rendered when
+  `user.is_anonymous`): "Link your Google account" runs
+  `linkIdentity({ provider: "google" })` with redirectTo `/auth/callback`,
+  so the existing callback handles the return (code exchange → route by
+  timetable state). The user id never changes, so plans/timetable/ai_usage
+  all survive the link.
+- Known limitation, flagged to the owner as the handover requires: the
+  daily AI limit counts per auth.uid, and an anonymous user can hit the
+  limit, sign out, start a NEW anonymous session, and get a fresh limit.
+  Acceptable for a free app; revisit if abuse shows up in ai_usage
+  counts. (Sign-in-anonymous rate limiting can be enabled in Supabase if
+  it ever becomes a problem.)
+- No new pure logic → no new tests; existing suites untouched.
+- OWNER MANUAL STEP: Supabase → Authentication → Sign In / Providers →
+  Anonymous → Enable + Save (the toggle-alone gotcha from phase 1 applies
+  — click Save). Without it the trial button returns an error.
+- Security note: anonymous users are real auth users — RLS isolates their
+  data exactly like Google users'; nothing else changed.
 
 ## Decisions made (Phase 2, F3)
 

@@ -3,17 +3,22 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { loadTimetable } from "@/lib/storage/timetableRepo";
 
 // Login form. Rendered inside a Suspense boundary by page.tsx because it
 // reads search params (the ?error=signin flag from the OAuth callback).
 export default function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [loading, setLoading] = useState(false);
+  const [loadingKind, setLoadingKind] = useState<"google" | "anonymous" | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
 
   const signInFailed = searchParams.get("error") === "signin";
   const message = error ?? (signInFailed ? "Sign-in failed. Please try again." : null);
+
+  const loading = loadingKind !== null;
 
   // If a session already exists, skip the login screen.
   useEffect(() => {
@@ -24,7 +29,7 @@ export default function LoginForm() {
   }, [router]);
 
   async function handleGoogle() {
-    setLoading(true);
+    setLoadingKind("google");
     setError(null);
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
@@ -36,9 +41,30 @@ export default function LoginForm() {
     if (error) {
       // Friendly message only — never surface raw provider errors.
       setError("Could not start sign-in. Please try again.");
-      setLoading(false);
+      setLoadingKind(null);
     }
     // On success the browser is redirected to Google, then /auth/callback.
+  }
+
+  // F6: anonymous "try-first" sign-in. The user gets a real account (own
+  // auth.uid, RLS-isolated data) without entering anything.
+  async function handleAnonymous() {
+    setLoadingKind("anonymous");
+    setError(null);
+    const supabase = createClient();
+    const { error } = await supabase.auth.signInAnonymously();
+    if (error) {
+      setError("Could not start the trial. Please try again.");
+      setLoadingKind(null);
+      return;
+    }
+    // Route like the OAuth callback: first-time users land on /timetable.
+    try {
+      const hasTimetable = (await loadTimetable(supabase)) !== null;
+      router.replace(hasTimetable ? "/" : "/timetable");
+    } catch {
+      router.replace("/timetable");
+    }
   }
 
   return (
@@ -59,19 +85,32 @@ export default function LoginForm() {
         disabled={loading}
         className="h-12 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white disabled:opacity-50"
       >
-        {loading ? "Redirecting to Google…" : "Continue with Google"}
+        {loadingKind === "google"
+          ? "Redirecting to Google…"
+          : "Continue with Google"}
       </button>
+
+      <button
+        type="button"
+        onClick={handleAnonymous}
+        disabled={loading}
+        className="h-12 rounded-lg border border-zinc-300 px-4 text-sm font-medium text-zinc-700 disabled:opacity-50"
+      >
+        {loadingKind === "anonymous" ? "Starting…" : "Try without an account"}
+      </button>
+
+      <p className="text-xs leading-5 text-zinc-500">
+        Trying without an account creates a trial with its own account —
+        your plans and timetable are kept when you later link your Google
+        account in Settings. The brief you paste is sent to an AI model to
+        be read and is not stored.
+      </p>
 
       {message ? (
         <p role="alert" className="text-sm text-red-600">
           {message}
         </p>
       ) : null}
-
-      <p className="text-xs leading-5 text-zinc-500">
-        Your plans and timetable are saved to your account. The brief you
-        paste is sent to an AI model to be read and is not stored.
-      </p>
     </section>
   );
 }

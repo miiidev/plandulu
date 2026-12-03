@@ -35,11 +35,44 @@ export default function SettingsView() {
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  // undefined = still checking; true = anonymous trial user (F6).
+  const [isAnonymous, setIsAnonymous] = useState<boolean | undefined>(undefined);
+  const [linking, setLinking] = useState(false);
 
-  // Read the "last backup" date (async to keep React's render rules happy).
+  // Read the "last backup" date and the account kind (async to keep React's
+  // render rules happy).
   useEffect(() => {
     Promise.resolve().then(() => setBackupDays(daysSinceLastBackup()));
+    Promise.resolve().then(async () => {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      setIsAnonymous(user?.is_anonymous ?? false);
+    });
   }, []);
+
+  // F6: keep the trial's data by linking a Google identity — the user id is
+  // preserved, so all plans/timetable rows survive (RLS keys off user_id).
+  async function handleLinkGoogle() {
+    setLinking(true);
+    setNotice(null);
+    const supabase = createClient();
+    const { error } = await supabase.auth.linkIdentity({
+      provider: "google",
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+      },
+    });
+    if (error) {
+      setNotice({
+        kind: "error",
+        text: "Could not start Google linking. Please try again.",
+      });
+      setLinking(false);
+    }
+    // On success the browser goes to Google and returns via /auth/callback.
+  }
 
   async function handleExport() {
     setBusy(true);
@@ -207,6 +240,27 @@ export default function SettingsView() {
         >
           {notice.text}
         </p>
+      ) : null}
+
+      {/* Trial: link Google (F6) */}
+      {isAnonymous ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-teal-200 bg-teal-50 p-4">
+          <h2 className="text-sm font-semibold">You&apos;re on a trial</h2>
+          <p className="text-xs text-zinc-600">
+            This trial has its own account, so your plans and timetable are
+            safe right now. Link your Google account to sign in from any
+            device — everything you&apos;ve made stays, because the account
+            (and its data) is the same one afterwards.
+          </p>
+          <button
+            type="button"
+            onClick={handleLinkGoogle}
+            disabled={linking}
+            className="h-11 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {linking ? "Redirecting to Google…" : "Link your Google account"}
+          </button>
+        </div>
       ) : null}
 
       {/* Backup */}
