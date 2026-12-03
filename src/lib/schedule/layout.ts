@@ -42,12 +42,19 @@ export interface LayoutDayResult {
  *
  * `idCounter` maps stepId -> last used session number, so generated ids
  * ("{stepId}-{n}") continue after kept sessions and never collide.
+ *
+ * `breakMinutes` (F7): after each placed session the block cursor advances
+ * by this many minutes before the next session on the same day. A break
+ * never crosses a free block: when it does not fit in what remains, the
+ * block is simply exhausted and the next block starts fresh. The day's
+ * capacity math (Phase 1) is unchanged — breaks only affect layout.
  */
 export function layoutDay(
   date: YMD,
   pieces: Piece[],
   blocks: FreeBlock[],
   idCounter: Map<string, number> = new Map(),
+  breakMinutes = 0,
 ): LayoutDayResult {
   const sessions: Session[] = [];
   const sessionsByStep = new Map<string, Session[]>();
@@ -101,6 +108,12 @@ export function layoutDay(
 
         block.cursor = end;
         remaining -= length;
+        // F7: mandatory break before the next session in this block. When
+        // the break would cross the block's edge it is dropped (cursor at
+        // the edge means no more sessions fit here).
+        if (breakMinutes > 0) {
+          block.cursor = Math.min(end + breakMinutes, block.end);
+        }
       }
     }
 

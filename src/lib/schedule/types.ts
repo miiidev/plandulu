@@ -48,12 +48,28 @@ export const busySchema = z.object({
   note: z.string().max(200),
 });
 
+/** Allowed mandatory break lengths between sessions (F7; 0 = off). */
+export const BREAK_MINUTES = [0, 10, 15, 30] as const;
+
+export const breakMinutesSchema = z
+  .union([z.literal(0), z.literal(10), z.literal(15), z.literal(30)])
+  .default(0);
+
+export const preferredTimeSchema = z
+  .enum(["morning", "evening"])
+  .nullable()
+  .default(null);
+
 export const timetableSchema = z.object({
   version: z.literal(1),
   /** User chose "Skip for now": no classes, default window, 3/4 h per day. */
   skipped: z.boolean(),
   studyWindow: z.object({ start: hhmmSchema, end: hhmmSchema }),
   maxHoursPerDay: z.number().min(1).max(12),
+  // F7 study-habit settings. `.default()` keeps OLD stored rows and old
+  // backups valid: missing = 0 (no breaks) / null (no preference).
+  breakMinutes: breakMinutesSchema,
+  preferredTime: preferredTimeSchema,
   classes: z.array(classSchema),
   daysOff: z.array(ymdSchema),
   busy: z.array(busySchema),

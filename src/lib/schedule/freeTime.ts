@@ -33,6 +33,10 @@ export interface EffectiveTimetable {
   busy: Busy[];
   /** Maximum study hours allowed on the given date. */
   maxHoursFor(date: YMD): number;
+  /** Mandatory break between sessions in a day (F7); 0 = off. */
+  breakMinutes: number;
+  /** Where the user prefers sessions (F7); null = chronological. */
+  preferredTime: "morning" | "evening" | null;
 }
 
 const DEFAULT_WINDOW = { start: "08:00", end: "22:00" };
@@ -40,7 +44,8 @@ const DEFAULT_WINDOW = { start: "08:00", end: "22:00" };
 /**
  * Normalise a stored timetable (or null when the user has no row yet) into
  * the effective rules the scheduler uses. A skipped or missing timetable
- * still respects daysOff/busy if present, but has no classes.
+ * still respects daysOff/busy if present, but has no classes. Old rows
+ * without the F7 fields already carry schema defaults (0 / null).
  */
 export function effectiveTimetable(
   timetable: TimetableData | null | undefined,
@@ -53,6 +58,8 @@ export function effectiveTimetable(
       busy: timetable?.busy ?? [],
       // 3 h per weekday, 4 h per weekend day.
       maxHoursFor: (date) => (weekday(date) <= 4 ? 3 : 4),
+      breakMinutes: timetable?.breakMinutes ?? 0,
+      preferredTime: timetable?.preferredTime ?? null,
     };
   }
   return {
@@ -61,6 +68,8 @@ export function effectiveTimetable(
     daysOff: timetable.daysOff,
     busy: timetable.busy,
     maxHoursFor: () => timetable.maxHoursPerDay,
+    breakMinutes: timetable.breakMinutes,
+    preferredTime: timetable.preferredTime,
   };
 }
 
@@ -144,7 +153,12 @@ export function freeBlocksForDay(
   }
 
   // Keep only blocks of at least 45 minutes.
-  return blocks.filter((b) => b.end - b.start >= 45);
+  const usable = blocks.filter((b) => b.end - b.start >= 45);
+
+  // F7: preferred time of day. Blocks come out in chronological order, which
+  // already places sessions morning-first. Evening preference reverses the
+  // order so the latest blocks are filled first.
+  return et.preferredTime === "evening" ? usable.reverse() : usable;
 }
 
 /** Total free minutes across blocks. */

@@ -13,6 +13,8 @@ export function timetable(overrides: Partial<TimetableData> = {}): TimetableData
     skipped: false,
     studyWindow: { start: "08:00", end: "22:00" },
     maxHoursPerDay: 4,
+    breakMinutes: 0,
+    preferredTime: null,
     classes: [],
     daysOff: [],
     busy: [],

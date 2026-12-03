@@ -458,6 +458,58 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
             className="h-11 w-20 rounded-lg border border-zinc-300 px-3 text-sm"
           />
         </div>
+        {/* F7: mandatory breaks between sessions */}
+        <div className="flex items-center gap-2">
+          <label className="text-xs text-zinc-600" htmlFor="break-minutes">
+            Break between sessions
+          </label>
+          <select
+            id="break-minutes"
+            value={data.breakMinutes}
+            onChange={(e) =>
+              update({
+                breakMinutes: Number(e.target.value) as TimetableData["breakMinutes"],
+              })
+            }
+            className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+          >
+            <option value={0}>No breaks</option>
+            <option value={10}>10 minutes</option>
+            <option value={15}>15 minutes</option>
+            <option value={30}>30 minutes</option>
+          </select>
+        </div>
+        {/* F7: preferred time of day */}
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-zinc-600">Preferred study time</span>
+          <div className="flex gap-1">
+            {(
+              [
+                ["No preference", null],
+                ["Mornings", "morning"],
+                ["Evenings", "evening"],
+              ] as const
+            ).map(([label, value]) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => update({ preferredTime: value })}
+                aria-pressed={data.preferredTime === value}
+                className={`h-11 flex-1 rounded-lg text-xs font-medium ${
+                  data.preferredTime === value
+                    ? "bg-teal-700 text-white"
+                    : "border border-zinc-300 text-zinc-700"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="text-xs text-zinc-500">
+          Breaks are placed between sessions after you re-plan. Evenings puts
+          sessions in the later free time first.
+        </p>
       </div>
 
       {/* Days off & one-off busy blocks (F1) */}

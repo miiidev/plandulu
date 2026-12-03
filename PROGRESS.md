@@ -21,6 +21,12 @@ map, and gotchas.
       acceptance. **Owner manual step: enable anonymous sign-ins**
       (Supabase → Authentication → Sign In / Providers → Anonymous →
       Enable, then Save).
+- [x] **F7: Mandatory breaks + preferred time of day** — DONE (code),
+      awaiting owner acceptance. **Decision (owner, 2026-12-03): the two
+      settings live on `TimetableData`** (not PlanData.settings as the
+      handover's wording suggested) — they are study-habit settings, the
+      timetable editor's "Study hours" section is their UI, and re-plans
+      pick them up automatically.
 - [ ] **F5: Second brief in the same plan** — OWNER APPROVED the
       Review-level merge design (2026-12-03): "Add another brief" on Review
       re-runs the AI read and merges NEW deliverables/steps into the
@@ -29,6 +35,45 @@ map, and gotchas.
       auto-merge by name; one document per plan. Not built yet.
 - [ ] F6, F7, F5, F8, F9 — not started. F9 needs a scope decision
       (in-app banner vs real push) before any work.
+
+## Decisions made (Phase 2, F7)
+
+- Storage decision recorded above (owner chose TimetableData). Schema:
+  `breakMinutes: 0|10|15|30` with `.default(0)` and
+  `preferredTime: "morning"|"evening"|null` with `.default(null)` —
+  `.default()` keeps every OLD stored timetable row and old backup valid
+  (missing = old behaviour). TypeScript's `TimetableData` now requires the
+  fields, and the literal sites (helpers, defaults, dev presets) were
+  updated; `Partial<TimetableData>` rejects invalid values at compile time.
+- Breaks (`layout.ts`): after each placed session the block cursor advances
+  by `breakMinutes` before the next session in that block. A break never
+  crosses a free block — when it does not fit, the block is exhausted and
+  the next block starts fresh (its start still snaps up to the 15-minute
+  grid). Capacity/allocation math (Phase 1) unchanged per spec, so breaks
+  can turn into leftover/unscheduled hours; that shows up as
+  `unscheduled_hours` on the Plan screen.
+- Preferred time (`freeTime.ts`): `freeBlocksForDay` returns chronological
+  blocks (morning-first — the existing default) or, for "evening",
+  reversed so later blocks fill first. `layoutDay` consumes them in order,
+  so placement follows the preference; ordering lives in freeTime, not
+  layout, so both layers stay testable.
+- `effectiveTimetable` now carries `breakMinutes` and `preferredTime`
+  (with fallbacks for null/skipped timetables); `schedule()` passes
+  `et.breakMinutes` into `layoutDay`. `move.ts` is unchanged (a moved
+  session snaps to the next free slot; breaks are a full-layout concern).
+- UI: "Study hours" section gained a break select (No breaks / 10 / 15 /
+  30) and a three-button preferred-time segmented control (No preference /
+  Mornings / Evenings, `aria-pressed`, ≥44 px targets).
+- Dev lab: all six presets carry the new fields explicitly, and a new
+  preset "G: breaks + evenings" demos 15-minute breaks + evening-first
+  placement.
+- Tests (+13 in `tests/f7Settings.test.ts`): old-row defaults, invalid
+  break values rejected, each allowed value accepted; layout break
+  behaviour (advance, cross-edge drop, cross-piece gaps, leftover growth,
+  0 = back-to-back); free-time ordering (default/evening/morning) and
+  effectiveTimetable carry-through. Two test drafts were wrong before the
+  code was — grid snapping (620 → 10:30) and a missing per-block `stepId`
+  on sessions; the implementation was correct.
 
 ## Decisions made (Phase 2, F6)
 

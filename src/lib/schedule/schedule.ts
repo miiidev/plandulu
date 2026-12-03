@@ -110,6 +110,7 @@ export function schedule(input: ScheduleInput): ScheduleResult {
       allocation.piecesByDay.get(day)!,
       blocks,
       idCounter,
+      et.breakMinutes,
     );
     for (const [stepId, list] of byStep) {
       const all = sessionsByStep.get(stepId) ?? [];

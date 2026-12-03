@@ -8,7 +8,7 @@
 // - "Copy to other days" copies the selected day's classes onto the chosen
 //   days (replacing what was there).
 
-import { timetableSchema, type Busy, type Class, type Day, type TimetableData } from "./schedule/types";
+import { timetableSchema, BREAK_MINUTES, type Busy, type Class, type Day, type TimetableData } from "./schedule/types";
 import { isValidHhmm, isValidYMD } from "./dates";
 
 export interface ValidationIssue {
@@ -26,6 +26,8 @@ export function defaultTimetable(): TimetableData {
     skipped: false,
     studyWindow: { start: "08:00", end: "22:00" },
     maxHoursPerDay: 4,
+    breakMinutes: 0,
+    preferredTime: null,
     classes: [],
     daysOff: [],
     busy: [],
@@ -41,6 +43,8 @@ export function skippedTimetable(): TimetableData {
     skipped: true,
     studyWindow: { start: "08:00", end: "22:00" },
     maxHoursPerDay: 4,
+    breakMinutes: 0,
+    preferredTime: null,
     classes: [],
     daysOff: [],
     busy: [],
@@ -174,6 +178,12 @@ export function validateTimetable(t: TimetableData): ValidationIssue[] {
     issues.push({
       field: "maxHoursPerDay",
       message: "Maximum hours per day must be a whole number from 1 to 12.",
+    });
+  }
+  if (!BREAK_MINUTES.includes(t.breakMinutes)) {
+    issues.push({
+      field: "breakMinutes",
+      message: "Breaks must be off (0), 10, 15 or 30 minutes.",
     });
   }
 

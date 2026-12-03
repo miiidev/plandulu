@@ -25,7 +25,7 @@ const PRESETS: Record<string, () => ScheduleInput> = {
     ],
     timetable: {
       version: 1, skipped: false, studyWindow: { start: "08:00", end: "22:00" },
-      maxHoursPerDay: 4, classes: [], daysOff: [], busy: [],
+      maxHoursPerDay: 4, breakMinutes: 0, preferredTime: null, classes: [], daysOff: [], busy: [],
     },
     today: "2026-12-03", now: "10:00", bufferDays: 1,
   }),
@@ -37,7 +37,7 @@ const PRESETS: Record<string, () => ScheduleInput> = {
     })),
     timetable: {
       version: 1, skipped: false, studyWindow: { start: "08:00", end: "22:00" },
-      maxHoursPerDay: 4, classes: [], daysOff: [], busy: [],
+      maxHoursPerDay: 4, breakMinutes: 0, preferredTime: null, classes: [], daysOff: [], busy: [],
     },
     today: "2026-12-03", now: "10:00", bufferDays: 1,
   }),
@@ -47,6 +47,7 @@ const PRESETS: Record<string, () => ScheduleInput> = {
     timetable: {
       version: 1, skipped: false, studyWindow: { start: "08:00", end: "22:00" },
       maxHoursPerDay: 4,
+      breakMinutes: 0, preferredTime: null,
       classes: [{ id: "c1", day: 3, start: "14:00", end: "16:00", name: "Lecture" }],
       daysOff: [], busy: [],
     },
@@ -64,7 +65,7 @@ const PRESETS: Record<string, () => ScheduleInput> = {
     ],
     timetable: {
       version: 1, skipped: false, studyWindow: { start: "08:00", end: "22:00" },
-      maxHoursPerDay: 4, classes: [], daysOff: [], busy: [],
+      maxHoursPerDay: 4, breakMinutes: 0, preferredTime: null, classes: [], daysOff: [], busy: [],
     },
     today: "2026-12-03", now: "10:00", bufferDays: 1,
   }),
@@ -73,7 +74,7 @@ const PRESETS: Record<string, () => ScheduleInput> = {
     steps: [{ id: "s1", order: 1, title: "Write", est_hours: 8, linked_criterion: null, deliverable_id: "d1", uncertain: false, done: false, sessions: [], unscheduled_hours: 0 }],
     timetable: {
       version: 1, skipped: true, studyWindow: { start: "08:00", end: "22:00" },
-      maxHoursPerDay: 4, classes: [], daysOff: [], busy: [],
+      maxHoursPerDay: 4, breakMinutes: 0, preferredTime: null, classes: [], daysOff: [], busy: [],
     },
     today: "2026-12-03", now: "10:00", bufferDays: 1,
   }),
@@ -90,7 +91,17 @@ const PRESETS: Record<string, () => ScheduleInput> = {
     }],
     timetable: {
       version: 1, skipped: false, studyWindow: { start: "08:00", end: "22:00" },
-      maxHoursPerDay: 4, classes: [], daysOff: [], busy: [],
+      maxHoursPerDay: 4, breakMinutes: 0, preferredTime: null, classes: [], daysOff: [], busy: [],
+    },
+    today: "2026-12-03", now: "10:00", bufferDays: 1,
+  }),
+  // F7 demo: 15-minute breaks between sessions, evening-first placement.
+  "G: breaks + evenings": () => ({
+    deliverables: [{ id: "d1", name: "Report", due_date: "2026-12-07", due_time: null, date_confirmed: true }],
+    steps: [{ id: "s1", order: 1, title: "Draft", est_hours: 6, linked_criterion: null, deliverable_id: "d1", uncertain: false, done: false, sessions: [], unscheduled_hours: 0 }],
+    timetable: {
+      version: 1, skipped: false, studyWindow: { start: "08:00", end: "22:00" },
+      maxHoursPerDay: 4, breakMinutes: 15, preferredTime: "evening", classes: [], daysOff: [], busy: [],
     },
     today: "2026-12-03", now: "10:00", bufferDays: 1,
   }),
