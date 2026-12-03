@@ -1,15 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { formatHhmm } from "@/lib/dates";
-import type { Class, Day, TimetableData } from "@/lib/schedule/types";
+import { formatHhmm, formatYMD } from "@/lib/dates";
+import type { Busy, Class, Day, TimetableData } from "@/lib/schedule/types";
 import { createClient } from "@/lib/supabase/client";
 import { saveTimetable } from "@/lib/storage/timetableRepo";
 import {
+  addDayOff,
+  busyIssues,
   classIssues,
   copyClassesToDays,
   DAY_NAMES,
+  dayOffIssues,
   skippedTimetable,
+  sortBusy,
   validateTimetable,
   type ValidationIssue,
 } from "@/lib/timetableValidation";
@@ -30,6 +34,18 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
   const [copyOpen, setCopyOpen] = useState(false);
   const [copyDays, setCopyDays] = useState<Set<number>>(new Set());
+
+  // Days off & one-off busy blocks (F1).
+  const [dayOffDate, setDayOffDate] = useState("");
+  const [dayOffError, setDayOffError] = useState<string | null>(null);
+  const [busyForm, setBusyForm] = useState({
+    id: null as string | null,
+    date: "",
+    start: "",
+    end: "",
+    note: "",
+  });
+  const [busyFormIssues, setBusyFormIssues] = useState<ValidationIssue[]>([]);
 
   // Add / edit class form.
   const [form, setForm] = useState({
@@ -92,6 +108,73 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
   function removeClass(id: string) {
     update({ classes: data.classes.filter((c) => c.id !== id) });
     if (form.id === id) resetForm();
+  }
+
+  function resetBusyForm() {
+    setBusyForm({ id: null, date: "", start: "", end: "", note: "" });
+    setBusyFormIssues([]);
+  }
+
+  function submitBusy() {
+    const errors = busyIssues({
+      date: busyForm.date,
+      start: busyForm.start,
+      end: busyForm.end,
+      note: busyForm.note,
+    });
+    if (errors.length > 0) {
+      setBusyFormIssues(errors);
+      return;
+    }
+    setBusyFormIssues([]);
+    const start = busyForm.start === "" ? null : busyForm.start;
+    const end = busyForm.end === "" ? null : busyForm.end;
+    if (busyForm.id) {
+      update({
+        busy: data.busy.map((b) =>
+          b.id === busyForm.id
+            ? { ...b, date: busyForm.date, start, end, note: busyForm.note.trim() }
+            : b,
+        ),
+      });
+    } else {
+      const block: Busy = {
+        id: crypto.randomUUID(),
+        date: busyForm.date,
+        start,
+        end,
+        note: busyForm.note.trim(),
+      };
+      update({ busy: [...data.busy, block] });
+    }
+    resetBusyForm();
+  }
+
+  function editBusy(b: Busy) {
+    setBusyForm({
+      id: b.id,
+      date: b.date,
+      start: b.start ?? "",
+      end: b.end ?? "",
+      note: b.note,
+    });
+    setBusyFormIssues([]);
+  }
+
+  function removeBusy(id: string) {
+    update({ busy: data.busy.filter((b) => b.id !== id) });
+    if (busyForm.id === id) resetBusyForm();
+  }
+
+  function addDayOffAction() {
+    const errors = dayOffIssues(dayOffDate, data.daysOff);
+    if (errors.length > 0) {
+      setDayOffError(errors[0].message);
+      return;
+    }
+    setDayOffError(null);
+    update({ daysOff: addDayOff(data.daysOff, dayOffDate) });
+    setDayOffDate("");
   }
 
   function toggleCopyDay(day: number) {
@@ -374,6 +457,174 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
             onChange={(e) => update({ maxHoursPerDay: Number(e.target.value) })}
             className="h-11 w-20 rounded-lg border border-zinc-300 px-3 text-sm"
           />
+        </div>
+      </div>
+
+      {/* Days off & one-off busy blocks (F1) */}
+      <div className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-3">
+        <h2 className="text-sm font-semibold">Days off &amp; one-off blocks</h2>
+        <p className="text-xs text-zinc-600">
+          Days off remove the whole day from planning. One-off blocks remove
+          only that time (an event, a trip, an appointment).
+        </p>
+
+        {/* Days off */}
+        <div className="flex items-center gap-2">
+          <label htmlFor="day-off-date" className="text-xs text-zinc-600">
+            Days off
+          </label>
+          <input
+            id="day-off-date"
+            type="date"
+            value={dayOffDate}
+            onChange={(e) => {
+              setDayOffDate(e.target.value);
+              setDayOffError(null);
+            }}
+            className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+          />
+          <button
+            type="button"
+            onClick={addDayOffAction}
+            className="h-11 rounded-lg border border-zinc-300 px-4 text-sm font-medium"
+          >
+            Add
+          </button>
+        </div>
+        {dayOffError ? (
+          <p role="alert" className="text-xs text-red-600">
+            {dayOffError}
+          </p>
+        ) : null}
+        {data.daysOff.length > 0 ? (
+          <ul className="flex flex-col divide-y divide-zinc-200 rounded-lg border border-zinc-200">
+            {data.daysOff.map((d) => (
+              <li
+                key={d}
+                className="flex items-center justify-between gap-3 p-3"
+              >
+                <p className="text-sm">{formatYMD(d)}</p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    update({ daysOff: data.daysOff.filter((x) => x !== d) })
+                  }
+                  className="h-9 shrink-0 rounded-lg border border-red-200 px-3 text-xs font-medium text-red-700"
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        {/* One-off busy blocks list */}
+        <h3 className="text-xs font-semibold text-zinc-700">One-off blocks</h3>
+        {data.busy.length === 0 ? (
+          <p className="text-sm text-zinc-500">No one-off blocks.</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-zinc-200 rounded-lg border border-zinc-200">
+            {sortBusy(data.busy).map((b) => (
+              <li
+                key={b.id}
+                className="flex items-center justify-between gap-3 p-3"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">
+                    {b.note.trim() === "" ? "Busy" : b.note}
+                  </p>
+                  <p className="text-xs text-zinc-600">
+                    {formatYMD(b.date)} ·{" "}
+                    {b.start !== null && b.end !== null
+                      ? `${formatHhmm(b.start)} – ${formatHhmm(b.end)}`
+                      : "All day"}
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => editBusy(b)}
+                    className="h-9 rounded-lg border border-zinc-300 px-3 text-xs font-medium"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeBusy(b.id)}
+                    className="h-9 rounded-lg border border-red-200 px-3 text-xs font-medium text-red-700"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {/* Add / edit busy block form */}
+        <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3">
+          <p className="text-xs font-semibold text-zinc-700">
+            {busyForm.id ? "Edit block" : "Add a block"}
+          </p>
+          <input
+            type="date"
+            aria-label="Block date"
+            value={busyForm.date}
+            onChange={(e) => setBusyForm({ ...busyForm, date: e.target.value })}
+            className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+          />
+          <div className="flex items-center gap-2">
+            <input
+              type="time"
+              value={busyForm.start}
+              onChange={(e) => setBusyForm({ ...busyForm, start: e.target.value })}
+              aria-label="Start time (optional)"
+              className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+            />
+            <span className="text-sm text-zinc-500">to</span>
+            <input
+              type="time"
+              value={busyForm.end}
+              onChange={(e) => setBusyForm({ ...busyForm, end: e.target.value })}
+              aria-label="End time (optional)"
+              className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+            />
+          </div>
+          <p className="text-xs text-zinc-500">
+            Leave both times empty for an all-day block.
+          </p>
+          <input
+            type="text"
+            value={busyForm.note}
+            onChange={(e) => setBusyForm({ ...busyForm, note: e.target.value })}
+            placeholder="Note, e.g. Family trip"
+            maxLength={200}
+            aria-label="Note (optional)"
+            className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+          />
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={submitBusy}
+              className="h-11 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white"
+            >
+              {busyForm.id ? "Update" : "Add"}
+            </button>
+            {busyForm.id ? (
+              <button
+                type="button"
+                onClick={resetBusyForm}
+                className="h-11 rounded-lg border border-zinc-300 px-4 text-sm"
+              >
+                Cancel editing
+              </button>
+            ) : null}
+          </div>
+          {busyFormIssues.map((issue) => (
+            <p key={issue.message} role="alert" className="text-xs text-red-600">
+              {issue.message}
+            </p>
+          ))}
         </div>
       </div>
 

@@ -10,7 +10,9 @@ map, and gotchas.
 
 ## Phase 2 status
 
-- [x] **F4: PDF brief upload** — DONE (code), awaiting owner acceptance.
+- [x] **F4: PDF brief upload** — DONE (code), accepted by owner, deployed.
+- [x] **F1: One-off busy blocks UI** — DONE (code), awaiting owner
+      acceptance.
 - [ ] **F5: Second brief in the same plan** — OWNER APPROVED the
       Review-level merge design (2026-12-03): "Add another brief" on Review
       re-runs the AI read and merges NEW deliverables/steps into the
@@ -19,6 +21,28 @@ map, and gotchas.
       auto-merge by name; one document per plan. Not built yet.
 - [ ] F1, F2, F3, F6, F7, F8, F9 — not started. F9 needs a scope decision
       (in-app banner vs real push) before any work.
+
+## Decisions made (Phase 2, F1)
+
+- Pure logic added to `timetableValidation.ts`: `busyIssues` (date valid
+  YMD, both times empty = all day, or both times set with end after start;
+  note ≤ 200 — an empty-string time from the form means "not filled in"),
+  `addDayOff` (dedupe + sort), `dayOffIssues` (valid + not already a day
+  off), `sortBusy` (by date, then start, all-day first; non-mutating).
+  `validateTimetable` now also validates `busy[]` and `daysOff[]`, so bad
+  data can never be saved.
+- No scheduler changes: `freeTime.ts` already subtracted busy blocks and
+  days off (verified by the phase-1 tests). Overlapping busy blocks are
+  allowed (they only reduce free time further); the spec's validation list
+  is exactly date-validity and end-after-start.
+- UI: new "Days off & one-off blocks" section in the timetable editor,
+  after Study hours — days-off date + Add + Remove list; one-off block
+  add/edit/delete form (date, optional start/end, note ≤ 200) matching the
+  class editor's patterns (Edit loads the form, Delete filters, crypto
+  UUIDs). Edits stay local until "Save timetable", which runs the extended
+  validation; RLS + per-user storage unchanged.
+- Display: blocks show `formatYMD(date)` ("Fri 18 Dec") and either
+  "2:00 pm – 5:00 pm" or "All day". Noteless blocks display as "Busy".
 
 ## Decisions made (Phase 2, F4)
 

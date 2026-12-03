@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  addDayOff,
+  busyIssues,
   classIssues,
   copyClassesToDays,
+  dayOffIssues,
   defaultTimetable,
   skippedTimetable,
+  sortBusy,
   timesOverlap,
   validateTimetable,
 } from "@/lib/timetableValidation";
-import type { Class, TimetableData } from "@/lib/schedule/types";
+import type { Busy, Class, TimetableData } from "@/lib/schedule/types";
 
 const cls = (
   id: string,
@@ -117,6 +121,103 @@ describe("validateTimetable", () => {
   it("rejects a class whose end is not after its start", () => {
     const t = timetableWith([cls("a", 1, "10:00", "09:00")]);
     expect(validateTimetable(t).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("rejects invalid busy blocks and days off", () => {
+    const t = defaultTimetable();
+    t.busy = [
+      // Invalid date:
+      { id: "b1", date: "2026-13-40", start: null, end: null, note: "" },
+      // One time set, the other null:
+      { id: "b2", date: "2026-12-10", start: "09:00", end: null, note: "" },
+      // End not after start:
+      { id: "b3", date: "2026-12-10", start: "10:00", end: "09:00", note: "" },
+      // Note too long:
+      { id: "b4", date: "2026-12-10", start: null, end: null, note: "x".repeat(201) },
+    ];
+    t.daysOff = ["not-a-date"];
+    // 4 busy issues + 1 days-off issue + 1 from the final schema check.
+    expect(validateTimetable(t)).toHaveLength(6);
+  });
+
+  it("accepts valid busy blocks and days off", () => {
+    const t = defaultTimetable();
+    t.busy = [
+      { id: "b1", date: "2026-12-10", start: null, end: null, note: "Raya" },
+      { id: "b2", date: "2026-12-11", start: "09:00", end: "12:00", note: "" },
+    ];
+    t.daysOff = ["2026-12-12"];
+    expect(validateTimetable(t)).toEqual([]);
+  });
+});
+
+describe("busyIssues", () => {
+  it("accepts an all-day block (both times empty)", () => {
+    expect(busyIssues({ date: "2026-12-10", start: null, end: null, note: "Raya" })).toEqual([]);
+    expect(busyIssues({ date: "2026-12-10", start: "", end: "", note: "" })).toEqual([]);
+  });
+
+  it("accepts a timed block with end after start", () => {
+    expect(busyIssues({ date: "2026-12-10", start: "09:00", end: "12:00", note: "" })).toEqual([]);
+  });
+
+  it("rejects end not after start", () => {
+    expect(busyIssues({ date: "2026-12-10", start: "10:00", end: "09:00", note: "" })).toHaveLength(1);
+    expect(busyIssues({ date: "2026-12-10", start: "10:00", end: "10:00", note: "" })).toHaveLength(1);
+  });
+
+  it("rejects one time filled and the other empty", () => {
+    expect(busyIssues({ date: "2026-12-10", start: "09:00", end: "", note: "" })).toHaveLength(1);
+    expect(busyIssues({ date: "2026-12-10", start: "", end: "10:00", note: "" })).toHaveLength(1);
+  });
+
+  it("rejects an invalid date", () => {
+    expect(busyIssues({ date: "12/10", start: null, end: null, note: "" })).toHaveLength(1);
+    expect(busyIssues({ date: "", start: null, end: null, note: "" })).toHaveLength(1);
+  });
+
+  it("rejects a note over 200 characters", () => {
+    expect(busyIssues({ date: "2026-12-10", start: null, end: null, note: "x".repeat(201) })).toHaveLength(1);
+    expect(busyIssues({ date: "2026-12-10", start: null, end: null, note: "x".repeat(200) })).toEqual([]);
+  });
+});
+
+describe("days off helpers", () => {
+  it("addDayOff deduplicates and sorts", () => {
+    expect(addDayOff([], "2026-12-12")).toEqual(["2026-12-12"]);
+    expect(addDayOff(["2026-12-12"], "2026-12-12")).toEqual(["2026-12-12"]);
+    expect(addDayOff(["2026-12-15", "2026-12-11"], "2026-12-12")).toEqual([
+      "2026-12-11",
+      "2026-12-12",
+      "2026-12-15",
+    ]);
+  });
+
+  it("dayOffIssues rejects invalid and duplicate dates", () => {
+    expect(dayOffIssues("2026-12-12", [])).toEqual([]);
+    expect(dayOffIssues("bad", [])).toHaveLength(1);
+    expect(dayOffIssues("2026-12-12", ["2026-12-12"])).toHaveLength(1);
+  });
+});
+
+describe("sortBusy", () => {
+  it("sorts by date, then start, with all-day first", () => {
+    const sorted = sortBusy([
+      { id: "a", date: "2026-12-11", start: "09:00", end: "10:00", note: "" },
+      { id: "b", date: "2026-12-10", start: "13:00", end: "14:00", note: "" },
+      { id: "c", date: "2026-12-10", start: null, end: null, note: "All day" },
+      { id: "d", date: "2026-12-10", start: "08:00", end: "09:00", note: "" },
+    ]);
+    expect(sorted.map((b) => b.id)).toEqual(["c", "d", "b", "a"]);
+  });
+
+  it("does not mutate the input", () => {
+    const busy: Busy[] = [
+      { id: "a", date: "2026-12-11", start: "09:00", end: "10:00", note: "" },
+      { id: "b", date: "2026-12-10", start: "13:00", end: "14:00", note: "" },
+    ];
+    sortBusy(busy);
+    expect(busy.map((b) => b.id)).toEqual(["a", "b"]);
   });
 });
 

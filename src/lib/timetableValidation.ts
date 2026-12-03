@@ -8,7 +8,8 @@
 // - "Copy to other days" copies the selected day's classes onto the chosen
 //   days (replacing what was there).
 
-import { timetableSchema, type Class, type Day, type TimetableData } from "./schedule/types";
+import { timetableSchema, type Busy, type Class, type Day, type TimetableData } from "./schedule/types";
+import { isValidHhmm, isValidYMD } from "./dates";
 
 export interface ValidationIssue {
   /** Rough location, e.g. "studyWindow", "day:2", "class:<id>". */
@@ -94,6 +95,71 @@ export function classIssues(
   return issues;
 }
 
+// ---------------------------------------------------------------------------
+// Days off and one-off busy blocks (phase 2 feature F1)
+// ---------------------------------------------------------------------------
+
+/** Issues for one busy block being added/edited (date, times, note). */
+export function busyIssues(b: {
+  date: string;
+  start: string | null;
+  end: string | null;
+  note: string,
+}): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const note = b.note.trim();
+  if (note.length > 200) {
+    issues.push({ field: "note", message: "Note must be at most 200 characters." });
+  }
+  if (!isValidYMD(b.date)) {
+    issues.push({ field: "date", message: "Pick a valid date." });
+  }
+  // Empty strings mean "not filled in" from the form; both empty = all day.
+  const start = b.start === "" ? null : b.start;
+  const end = b.end === "" ? null : b.end;
+  if ((start === null) !== (end === null)) {
+    issues.push({
+      field: "times",
+      message:
+        "Leave both times empty for an all-day block, or fill in both.",
+    });
+  } else if (start !== null && end !== null) {
+    if (!isValidHhmm(start) || !isValidHhmm(end)) {
+      issues.push({ field: "times", message: "Times must be valid HH:MM (24-hour)." });
+    } else if (!(start < end)) {
+      issues.push({ field: "times", message: "End time must be after the start time." });
+    }
+  }
+  return issues;
+}
+
+/** Adds a date to daysOff: deduplicated and sorted. */
+export function addDayOff(daysOff: string[], date: string): string[] {
+  if (daysOff.includes(date)) return daysOff;
+  return [...daysOff, date].sort();
+}
+
+/** Issues for a date being added as a day off. */
+export function dayOffIssues(date: string, existing: string[]): ValidationIssue[] {
+  if (!isValidYMD(date)) {
+    return [{ field: "date", message: "Pick a valid date." }];
+  }
+  if (existing.includes(date)) {
+    return [{ field: "date", message: "That day is already a day off." }];
+  }
+  return [];
+}
+
+/** A sorted busy list for display (by date, then by start; all-day first). */
+export function sortBusy(busy: Busy[]): Busy[] {
+  return [...busy].sort((a, b) => {
+    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    const aStart = a.start ?? "00:00";
+    const bStart = b.start ?? "00:00";
+    return aStart.localeCompare(bStart);
+  });
+}
+
 /** All issues for a whole timetable (each overlap reported once per day). */
 export function validateTimetable(t: TimetableData): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
@@ -141,6 +207,33 @@ export function validateTimetable(t: TimetableData): ValidationIssue[] {
           message: `On ${DAY_NAMES[day]}, "${sorted[i - 1].name}" and "${sorted[i].name}" overlap.`,
         });
       }
+    }
+  }
+
+  // Days off and one-off busy blocks (F1): shape + per-entry rules.
+  for (const d of t.daysOff) {
+    if (!isValidYMD(d)) {
+      issues.push({ field: `daysOff:${d}`, message: "A day off has an invalid date." });
+    }
+  }
+  for (const b of t.busy) {
+    if (!isValidYMD(b.date)) {
+      issues.push({ field: `busy:${b.id}`, message: "A one-off block has an invalid date." });
+    }
+    if ((b.start === null) !== (b.end === null)) {
+      issues.push({
+        field: `busy:${b.id}`,
+        message:
+          "A one-off block must be all day (both times empty) or have both times.",
+      });
+    } else if (b.start !== null && b.end !== null && !(b.start < b.end)) {
+      issues.push({
+        field: `busy:${b.id}`,
+        message: "A one-off block's end time must be after its start time.",
+      });
+    }
+    if (b.note.length > 200) {
+      issues.push({ field: `busy:${b.id}`, message: "A one-off block's note must be at most 200 characters." });
     }
   }
 
