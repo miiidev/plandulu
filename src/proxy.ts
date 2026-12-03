@@ -36,9 +36,12 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  // Refreshes the session if needed (do not add logic between the client
-  // creation and this call, per the Supabase SSR docs).
-  await supabase.auth.getUser();
+  // Keeps the session fresh. getClaims() verifies the JWT signature
+  // locally against cached JWKS instead of making a network round trip to
+  // the Auth server on every navigation (getUser() always did), and still
+  // triggers a cookie refresh when the session is expired — same security,
+  // much faster. (Supabase SSR's documented middleware optimization.)
+  await supabase.auth.getClaims();
 
   return supabaseResponse;
 }

@@ -61,23 +61,32 @@ export default function PlanView() {
   const snapshotRef = useRef<PlanData | null>(null);
 
   // Load the plan list, the selected plan (or the most recent) and the
-  // timetable. "Now" is set once on load (async) so the screen never shifts
-  // under the user mid-render; actions refresh it.
+  // timetable. The timetable fetch runs in parallel with the plan chain,
+  // and "now" is set immediately (it is just the client clock) so the
+  // screen renders as soon as the plan itself is ready.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const supabase = createClient();
+      setNow({ today: todayInMalaysia(), now: nowInMalaysia() });
+      const timetablePromise = loadTimetable(supabase).catch(
+        () => null, // fall back to the default timetable rules
+      );
       try {
         const list = await listPlans(supabase);
         if (cancelled) return;
         setPlans(list);
         const targetId =
           idParam && list.some((p) => p.id === idParam) ? idParam : list[0]?.id;
-        if (!targetId) return;
+        if (!targetId) {
+          setTimetable(await timetablePromise);
+          return;
+        }
         const loaded = await loadPlan(supabase, targetId);
         if (cancelled) return;
         if (!loaded) {
           setLoadError("That plan could not be loaded.");
+          setTimetable(await timetablePromise);
           return;
         }
         setCurrent(loaded);
@@ -86,13 +95,8 @@ export default function PlanView() {
           setLoadError(e instanceof Error ? e.message : "Could not load the plan.");
         }
       }
-      try {
-        const t = await loadTimetable(supabase);
-        if (!cancelled) setTimetable(t);
-      } catch {
-        // Fall back to the default timetable rules.
-      }
-      if (!cancelled) setNow({ today: todayInMalaysia(), now: nowInMalaysia() });
+      if (cancelled) return;
+      setTimetable(await timetablePromise);
     })();
     return () => {
       cancelled = true;

@@ -44,6 +44,27 @@ map, and gotchas.
 - [ ] F6, F7, F5, F8, F9 — not started. F9 needs a scope decision
       (in-app banner vs real push) before any work.
 
+## Decisions made (navigation performance, 2026-12-03)
+
+- Symptom: page-to-page navigation felt delayed. Causes found: (1) no
+  `loading.tsx` anywhere — taps looked frozen until the whole server
+  render (auth + data loads) finished; (2) Next skips prefetching dynamic
+  pages without a loading boundary, so every click started from zero;
+  (3) TWO serial Auth-server round trips per navigation — proxy.ts
+  `getUser()` + layout `getUser()`; (4) the Plan screen fetched plans,
+  then the plan, then the timetable strictly serially.
+- Fixes, security unchanged: `src/app/(app)/loading.tsx` (instant
+  skeleton + enables Next's partial prefetch of the app shell);
+  proxy.ts switched to `auth.getClaims()` — verifies the JWT signature
+  locally against cached JWKS instead of a network call per navigation,
+  still triggers cookie refresh when expired (Supabase SSR's documented
+  middleware optimization; layout keeps `getUser()` as the security
+  boundary); plan-view sets "now" immediately and loads the timetable in
+  parallel with the plan chain.
+- Not done (deliberately): caching pages/cookies (auth-correctness first;
+  every page must render fresh per the phase-1 rule), full prefetch of
+  dynamic pages (would double server work), router staleTimes config.
+
 ## Decisions made (Phase 2, F9)
 
 - **Scope decision (owner, 2026-12-03): real push reminders.** The
