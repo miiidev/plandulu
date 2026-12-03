@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { aiPlanToPlanData, planTitle, PENDING_PLAN_KEY, type PendingPlan } from "@/lib/ai/toPlanData";
 import type { PlanFromAi } from "@/lib/ai/plan";
+import { extractPdfText, PdfExtractError, MAX_BRIEF_CHARS } from "@/lib/pdf/extract";
 
 /** Today's date (YYYY-MM-DD) in Malaysian time. */
 export function todayInMalaysia(): string {
@@ -27,9 +28,38 @@ export default function StartForm() {
   const [today, setToday] = useState(todayInMalaysia());
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<ErrorState | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const [pdfNote, setPdfNote] = useState<string | null>(null);
 
   const length = brief.trim().length;
   const tooShort = length > 0 && length < MIN_BRIEF;
+
+  // Feature F4: the PDF is read entirely in the browser (pdfjs-dist) and
+  // the extracted text lands in the textarea for the user to check/fix.
+  // The file and its text are never sent anywhere and never logged.
+  async function handlePdf(file: File) {
+    setPdfError(null);
+    setPdfNote(null);
+    setPdfBusy(true);
+    try {
+      const { text, truncated } = await extractPdfText(file);
+      setBrief(text);
+      if (truncated) {
+        setPdfNote(
+          `The PDF had more than ${MAX_BRIEF_CHARS.toLocaleString()} characters — only the first ${MAX_BRIEF_CHARS.toLocaleString()} were kept. Check the text below.`,
+        );
+      }
+    } catch (err) {
+      setPdfError(
+        err instanceof PdfExtractError
+          ? err.message
+          : "Could not read that PDF. Copy the text in manually instead.",
+      );
+    } finally {
+      setPdfBusy(false);
+    }
+  }
 
   async function makePlan() {
     setError(null);
@@ -129,6 +159,42 @@ export default function StartForm() {
           {length.toLocaleString()} / {MAX_BRIEF.toLocaleString()}
         </span>
       </div>
+
+      {/* F4: upload a PDF — extracted in the browser only, never uploaded. */}
+      <div className="flex flex-wrap items-center gap-3">
+        <label
+          htmlFor="pdf-upload"
+          className={`inline-flex h-11 items-center rounded-lg border border-zinc-300 px-4 text-sm font-medium text-zinc-800 ${
+            pdfBusy || submitting ? "opacity-50" : ""
+          }`}
+        >
+          {pdfBusy ? "Extracting text…" : "or upload a PDF"}
+        </label>
+        <input
+          id="pdf-upload"
+          type="file"
+          accept="application/pdf,.pdf"
+          disabled={pdfBusy || submitting}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void handlePdf(file);
+          }}
+          className="sr-only"
+        />
+        <p className="text-xs text-zinc-500">
+          The PDF is read on your phone — it is never uploaded.
+        </p>
+      </div>
+
+      {pdfNote ? (
+        <p className="text-xs text-amber-700">{pdfNote}</p>
+      ) : null}
+      {pdfError ? (
+        <p role="alert" className="text-sm text-red-700">
+          {pdfError}
+        </p>
+      ) : null}
 
       <div className="flex items-center gap-2">
         <label htmlFor="today" className="text-xs font-semibold text-zinc-700">

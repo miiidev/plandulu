@@ -8,6 +8,65 @@ document (section 14); work one stage at a time and stop for the owner's
 in `HANDOVER-PHASE2.md`** — features F1–F9, working rules, architecture
 map, and gotchas.
 
+## Phase 2 status
+
+- [x] **F4: PDF brief upload** — DONE (code), awaiting owner acceptance.
+- [ ] **F5: Second brief in the same plan** — OWNER APPROVED the
+      Review-level merge design (2026-12-03): "Add another brief" on Review
+      re-runs the AI read and merges NEW deliverables/steps into the
+      current draft (new ids, steps appended, warnings/rubric
+      concatenated, `source: "ai"`); user dedupes manually; never
+      auto-merge by name; one document per plan. Not built yet.
+- [ ] F1, F2, F3, F6, F7, F8, F9 — not started. F9 needs a scope decision
+      (in-app banner vs real push) before any work.
+
+## Decisions made (Phase 2, F4)
+
+- `pdfjs-dist` 6.5.438 extracts text **entirely in the browser**: the File
+  is read client-side and the text lands in the existing textarea (with
+  the existing 200–12,000 validation). The PDF is never uploaded, stored
+  or logged — no server route, no storage, matching the hard rule.
+- The pdf.js worker ships as the static asset `public/pdf.worker.min.mjs`
+  (1270 KiB) and `workerSrc` points at `/pdf.worker.min.mjs`. This avoids
+  any bundler-specific worker wiring (Turbopack/webpack/OpenNext) and
+  works identically in dev, `next build` and Workers static assets.
+- `scripts/copy-pdf-worker.mjs` runs on **postinstall** and refreshes
+  `public/pdf.worker.min.mjs` from `node_modules/pdfjs-dist` so the
+  committed copy can never drift from the installed version (pdf.js
+  throws on API/worker version mismatch after upgrades). It skips the
+  write when the bytes already match.
+- `pdfjs-dist` is **dynamically imported** inside `extractPdfText`, so it
+  is in no initial bundle and is never evaluated on the server. Worker
+  bundle impact verified: 1840 → **2001 KiB gzip** (limit 3 MiB).
+- New pure module `src/lib/pdf/text.ts` (`itemsToText`, `visibleLength`,
+  `looksScanned`, `SCANNED_THRESHOLD = 40`) with tests in
+  `tests/pdfText.test.ts`. The browser-only wrapper is
+  `src/lib/pdf/extract.ts` (`extractPdfText`, `PdfExtractError` with
+  kinds `too_large` (10 MB cap) / `invalid` / `scanned`,
+  `pdfErrorMessage`).
+- Runs are concatenated directly (briefs written in Word/Google Docs carry
+  their spaces inside text runs) with line breaks at pdf.js `hasEOL`;
+  trailing whitespace is trimmed per line, blank lines kept. Extraction
+  quality is good-but-not-perfect by design — the user checks/fixes the
+  text in the textarea before "Make my plan".
+- Scanned/image-only PDFs (extraction under 40 visible chars) are refused
+  with "This PDF looks scanned — copy the text in manually." Corrupt /
+  password-protected / non-PDF files get the generic "could not be read
+  as a PDF" message. Files over 10 MB are refused to protect phone memory.
+- Extracted text longer than 12,000 chars is cut at 12,000 with an amber
+  note telling the user to check it. The textarea still enforces its own
+  maxLength.
+- `public/pdf.worker.min.mjs` is minified, so it is ignored by ESLint
+  (`eslint.config.mjs` globalIgnores).
+- pdfjs-dist v6 note: `destroy()` is on the loading task
+  (`getDocument(...)` result), not the document proxy, and `TextItem` is
+  not exported from the package root — use a structural `"str" in item`
+  check.
+- Node-only caveat (does not affect the app): the modern `pdf.mjs` build
+  crashes under Node; the browser build is what ships. Smoke-tested
+  extraction against a hand-built text PDF via the legacy build —
+  correct lines, correct scanned-length math.
+
 ## Stage checklist
 
 - [x] **Stage 1: Foundation** — DONE, accepted by owner.

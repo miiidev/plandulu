@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     ".open-next/**",
     ".wrangler/**",
     "cloudflare-env.d.ts",
+    // Minified pdfjs-dist worker copied by scripts/copy-pdf-worker.mjs (F4):
+    "public/pdf.worker.min.mjs",
   ]),
 ]);
 
