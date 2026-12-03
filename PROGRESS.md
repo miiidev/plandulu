@@ -13,7 +13,9 @@ map, and gotchas.
 - [x] **F4: PDF brief upload** — DONE (code), accepted by owner, deployed.
 - [x] **F1: One-off busy blocks UI** — DONE (code), accepted by owner,
       deployed.
-- [x] **F2: Calendar export (.ics)** — DONE (code), awaiting owner
+- [x] **F2: Calendar export (.ics)** — DONE (code), accepted by owner,
+      deployed.
+- [x] **F3: "What you're marked on" panel** — DONE (code), awaiting owner
       acceptance.
 - [ ] **F5: Second brief in the same plan** — OWNER APPROVED the
       Review-level merge design (2026-12-03): "Add another brief" on Review
@@ -21,8 +23,31 @@ map, and gotchas.
       current draft (new ids, steps appended, warnings/rubric
       concatenated, `source: "ai"`); user dedupes manually; never
       auto-merge by name; one document per plan. Not built yet.
-- [ ] F1, F2, F3, F6, F7, F8, F9 — not started. F9 needs a scope decision
+- [ ] F6, F7, F5, F8, F9 — not started. F9 needs a scope decision
       (in-app banner vs real push) before any work.
+
+## Decisions made (Phase 2, F3)
+
+- Pure module `src/lib/rubricView.ts` + tests in `tests/rubricView.test.ts`:
+  `rubricRows(plan)` returns one row per rubric criterion (rubric order)
+  as `{ criterion, weightPercent, plannedHours, shareOfHours }` plus one
+  extra boolean field `flagged` (documented extension of the handover's
+  output shape — the flag rule is business logic and belongs in the pure
+  module, not the component).
+- Matching: steps' `linked_criterion` matches a rubric criterion exactly
+  after trimming; blank rubric criteria are skipped; steps with a
+  null/blank/unknown criterion accumulate into a trailing "Unlinked" row
+  (omitted when zero hours). `shareOfHours` = criterion hours / ALL
+  planned step hours × 100 (0 when nothing is planned).
+- Flag rule: `weightPercent >= 20 && shareOfHours < 10` (zero linked
+  hours is the share = 0 case) — exactly the handover's "gentle flag".
+  Boundary tests pin 20% weight / 10% share.
+- Panel: collapsed `<details>` on the Plan screen between the per-
+  deliverable progress bars and Overdue, shown only when the plan has a
+  rubric. Rows show "N% of marks · X h planned (Y% of hours)"; flagged
+  rows get an amber sentence suggesting more time. A footer note appears
+  when any steps are unlinked.
+- No AI, no new data, no schema or scheduler changes.
 
 ## Decisions made (Phase 2, F2)
 

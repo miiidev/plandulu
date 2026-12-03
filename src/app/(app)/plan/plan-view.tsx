@@ -23,6 +23,7 @@ import {
 } from "@/lib/storage/planRepo";
 import { loadTimetable } from "@/lib/storage/timetableRepo";
 import { downloadPlanIcs } from "@/lib/calendar/ics";
+import { rubricRows, UNLINKED } from "@/lib/rubricView";
 
 function todayInMalaysia(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur" }).format(
@@ -355,6 +356,48 @@ export default function PlanView() {
             );
           })}
         </div>
+      ) : null}
+
+      {/* What you're marked on (F3, collapsed by default) */}
+      {current.data.rubric.length > 0 ? (
+        <details className="rounded-lg border border-zinc-200 p-3">
+          <summary className="text-sm font-semibold">
+            What you&apos;re marked on
+          </summary>
+          <p className="mt-1 text-xs text-zinc-600">
+            Where your planned hours go, against each rubric criterion&apos;s
+            weight.
+          </p>
+          <ul className="mt-2 flex flex-col gap-2">
+            {rubricRows(current.data).map((row) => (
+              <li key={row.criterion} className="flex flex-col gap-1">
+                <div className="flex justify-between gap-3 text-xs">
+                  <span className="font-medium">{row.criterion}</span>
+                  <span className="shrink-0 text-zinc-500">
+                    {row.weightPercent !== null
+                      ? `${Math.round(row.weightPercent)}% of marks · `
+                      : ""}
+                    {row.plannedHours} h planned ({Math.round(row.shareOfHours)}
+                    % of hours)
+                  </span>
+                </div>
+                {row.flagged ? (
+                  <p className="text-xs text-amber-700">
+                    Worth {Math.round(row.weightPercent ?? 0)}% of the marks,
+                    but only {Math.round(row.shareOfHours)}% of your planned
+                    hours — you could give it more time.
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          {rubricRows(current.data).some((row) => row.criterion === UNLINKED) ? (
+            <p className="mt-2 text-xs text-zinc-500">
+              Some steps are not linked to a criterion — link them on the
+              review screen to see the full breakdown.
+            </p>
+          ) : null}
+        </details>
       ) : null}
 
       {/* Overdue */}
