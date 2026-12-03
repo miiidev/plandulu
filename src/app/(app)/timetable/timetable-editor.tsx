@@ -5,6 +5,7 @@ import { formatHhmm, formatYMD } from "@/lib/dates";
 import type { Busy, Class, Day, TimetableData } from "@/lib/schedule/types";
 import { createClient } from "@/lib/supabase/client";
 import { saveTimetable } from "@/lib/storage/timetableRepo";
+import TimetableGrid from "./timetable-grid";
 import {
   addDayOff,
   busyIssues,
@@ -34,6 +35,9 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
   const [copyOpen, setCopyOpen] = useState(false);
   const [copyDays, setCopyDays] = useState<Set<number>>(new Set());
+  // F8: which editor skin is shown. The list editor stays the default and
+  // the accessible fallback; the grid is an alternative input method.
+  const [skin, setSkin] = useState<"list" | "grid">("list");
 
   // Days off & one-off busy blocks (F1).
   const [dayOffDate, setDayOffDate] = useState("");
@@ -247,6 +251,41 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
         </p>
       ) : null}
 
+      {/* Grid / List toggle (F8) */}
+      <div className="flex gap-1">
+        <button
+          type="button"
+          onClick={() => setSkin("grid")}
+          aria-pressed={skin === "grid"}
+          className={`h-11 flex-1 rounded-lg text-xs font-medium ${
+            skin === "grid"
+              ? "bg-teal-700 text-white"
+              : "border border-zinc-300 text-zinc-700"
+          }`}
+        >
+          Grid
+        </button>
+        <button
+          type="button"
+          onClick={() => setSkin("list")}
+          aria-pressed={skin === "list"}
+          className={`h-11 flex-1 rounded-lg text-xs font-medium ${
+            skin === "list"
+              ? "bg-teal-700 text-white"
+              : "border border-zinc-300 text-zinc-700"
+          }`}
+        >
+          List
+        </button>
+      </div>
+
+      {skin === "grid" ? (
+        <TimetableGrid
+          classes={data.classes}
+          onChange={(next) => update({ classes: next, skipped: false })}
+        />
+      ) : (
+        <>
       {/* Week tabs */}
       <div className="grid grid-cols-7 gap-1" role="tablist">
         {DAY_NAMES.map((name, day) => (
@@ -413,6 +452,9 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
           ) : null}
         </div>
       </div>
+
+        </>
+      )}
 
       {/* Study window and daily maximum */}
       <div className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-3">

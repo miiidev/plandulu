@@ -29,6 +29,8 @@ map, and gotchas.
       pick them up automatically.
 - [x] **F5: Second brief in the same plan** — DONE (code), awaiting owner
       acceptance. Review-level merge as approved.
+- [x] **F8: Drag-to-draw timetable grid** — DONE (code), awaiting owner
+      acceptance.
 - [ ] **F5: Second brief in the same plan** — OWNER APPROVED the
       Review-level merge design (2026-12-03): "Add another brief" on Review
       re-runs the AI read and merges NEW deliverables/steps into the
@@ -37,6 +39,39 @@ map, and gotchas.
       auto-merge by name; one document per plan. Not built yet.
 - [ ] F6, F7, F5, F8, F9 — not started. F9 needs a scope decision
       (in-app banner vs real push) before any work.
+
+## Decisions made (Phase 2, F8)
+
+- New component `src/app/(app)/timetable/timetable-grid.tsx` + pure
+  geometry module `src/lib/timetableGrid.ts` (+ `tests/timetableGrid.test.ts`):
+  week grid Mon–Sun, rows 08:00–22:00 in 30-minute slots (28 rows, 16 px
+  each, ≈450 px tall — fits a phone screen vertically, no horizontal
+  scrolling at 390 px).
+- The grid is an INPUT METHOD only: it edits the same
+  `TimetableData.classes` array through the same `update({ classes })`
+  path (which flips `skipped`), and all validation is the existing
+  `classIssues` — overlaps are rejected with the exact same messages as
+  the list editor. The stored shape did not change at all.
+- Gestures: drag on empty space creates a class (opens the name form,
+  30-minute snap via `dragRange`); dragging a block's top/bottom edge
+  resizes it live (invalid result snaps back and shows the same overlap
+  message); tapping a block opens the name form (Update/Delete/Cancel).
+  Pointer events with pointer capture; `touch-action: none` so mobile
+  drags work; a just-resized flag stops the release click from opening
+  the form.
+- Geometry helpers are pure and unit tested: `slotToHhmm` (row → slot
+  start), `hhmmToSlot` (snaps down), `classRows` (span; a 22:00 end maps
+  one row past the last slot — a bug my own test caught twice before the
+  code was right), `dragRange` (direction/rounding/clamping).
+- Grid / List toggle at the top of the timetable screen
+  (`aria-pressed`); the LIST editor stays the DEFAULT and the accessible
+  fallback per the spec (grid is pointer-only input). Both skins edit the
+  same local state; Save/Study hours/days-off sections are shared.
+- Known tradeoffs, noted for the owner: class-name text is truncated at
+  390 px (7 narrow columns — tap the block to see/edit the full name);
+  30-minute blocks are 16 px tall, so fine-grained edits are easier in
+  the list editor; the grid needs JavaScript/pointer support, which is
+  exactly why the list editor remains.
 
 ## Decisions made (Phase 2, F5)
 
