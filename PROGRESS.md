@@ -27,6 +27,8 @@ map, and gotchas.
       handover's wording suggested) — they are study-habit settings, the
       timetable editor's "Study hours" section is their UI, and re-plans
       pick them up automatically.
+- [x] **F5: Second brief in the same plan** — DONE (code), awaiting owner
+      acceptance. Review-level merge as approved.
 - [ ] **F5: Second brief in the same plan** — OWNER APPROVED the
       Review-level merge design (2026-12-03): "Add another brief" on Review
       re-runs the AI read and merges NEW deliverables/steps into the
@@ -35,6 +37,30 @@ map, and gotchas.
       auto-merge by name; one document per plan. Not built yet.
 - [ ] F6, F7, F5, F8, F9 — not started. F9 needs a scope decision
       (in-app banner vs real push) before any work.
+
+## Decisions made (Phase 2, F5)
+
+- Review-level merge exactly as the owner approved: on Review, "+ Add
+  another brief" opens a textarea; "Read and add it" POSTs to the existing
+  `/api/plan` route (same auth, Zod validation, daily limit — a second read
+  counts against the limit) and merges client-side.
+- Pure module `src/lib/ai/merge.ts` + tests (`tests/mergePlan.test.ts`):
+  deliverables/rubric/warnings APPENDED with no name matching and no
+  dedupe; steps appended and renumbered `order` 1..n; incoming steps keep
+  their references to the incoming deliverables; `source` becomes "ai";
+  `settings` and the current `model` are kept (model falls back to the
+  incoming read's when the current plan had none); format requirements
+  take the first stated value per field and concatenate the free-text
+  `other` lines with " — ". `mergeSummary` counts what was added for the
+  confirmation note.
+- The plan stays ONE document per plan row (no schema change). Manual
+  dedupe uses the existing Delete buttons on Review deliverables/steps.
+- Title is NOT auto-changed when merging — the user edits it on Review
+  (it already covers the combined work).
+- Error handling mirrors Start: friendly limit/invalid/ai_failed/network
+  messages, 401 → /login. The second brief is never stored or logged.
+- UI note after a successful merge: "Check for duplicates and delete what
+  you don't need — nothing was merged by name."
 
 ## Decisions made (Phase 2, F7)
 

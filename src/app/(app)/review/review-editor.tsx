@@ -4,10 +4,13 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  aiPlanToPlanData,
   emptyManualPlanData,
   PENDING_PLAN_KEY,
   type PendingPlan,
 } from "@/lib/ai/toPlanData";
+import { mergePlanData, mergeSummary } from "@/lib/ai/merge";
+import type { PlanFromAi } from "@/lib/ai/plan";
 import { schedule } from "@/lib/schedule/schedule";
 import type { PlanData, TimetableData } from "@/lib/schedule/types";
 import { createClient } from "@/lib/supabase/client";
@@ -37,12 +40,23 @@ interface Loaded {
   manual: boolean;
 }
 
+// Same brief limits as the Start screen and the /api/plan route.
+const MIN_BRIEF = 200;
+const MAX_BRIEF = 12_000;
+
 export default function ReviewEditor() {
   const router = useRouter();
   const [plan, setPlan] = useState<Loaded | null>(null);
   const [loading, setLoading] = useState(true);
   const [issues, setIssues] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+
+  // F5: second-brief merge state.
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeBrief, setMergeBrief] = useState("");
+  const [merging, setMerging] = useState(false);
+  const [mergeError, setMergeError] = useState<string | null>(null);
+  const [mergeNote, setMergeNote] = useState<string | null>(null);
 
   // Load the pending plan (from Start) or start a blank manual plan.
   // sessionStorage is an external system, so the read happens after mount
@@ -166,6 +180,69 @@ export default function ReviewEditor() {
     updateData({ steps: steps.map((s, i) => ({ ...s, order: i + 1 })) });
   }
 
+  // F5: read a second brief and merge the new deliverables/steps into the
+  // draft. Never merges by name — the user dedupes manually with the
+  // Delete buttons. The brief text is never stored or logged.
+  async function handleMerge() {
+    if (!plan) return;
+    const brief = mergeBrief.trim();
+    if (brief.length < MIN_BRIEF) {
+      setMergeError(
+        `The brief must be at least ${MIN_BRIEF} characters (currently ${brief.length}).`,
+      );
+      return;
+    }
+    setMergeError(null);
+    setMergeNote(null);
+    setMerging(true);
+    try {
+      const response = await fetch("/api/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brief, today: todayInMalaysia() }),
+      });
+      const body = (await response.json().catch(() => null)) as
+        | { plan?: PlanFromAi; model?: string; error?: string; message?: string }
+        | null;
+
+      if (response.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      if (body?.error === "limit") {
+        setMergeError(
+          "You've reached the daily limit of AI reads, so this brief can't be added. You can still add its deliverables and steps yourself.",
+        );
+        return;
+      }
+      if (body?.error === "invalid") {
+        setMergeError(body.message ?? "The brief is not valid.");
+        return;
+      }
+      if (body?.error === "ai_failed" || !body?.plan) {
+        setMergeError(
+          "The AI couldn't read the brief just now — it can be slow or busy. Try again in a minute.",
+        );
+        return;
+      }
+
+      const incoming = aiPlanToPlanData(body.plan, body.model ?? null);
+      const before = plan.data;
+      const merged = mergePlanData(before, incoming);
+      setPlan({ ...plan, data: merged });
+      const added = mergeSummary(before, merged);
+      setMergeNote(
+        `Added ${added.deliverables} deliverable${added.deliverables === 1 ? "" : "s"} and ${added.steps} step${added.steps === 1 ? "" : "s"} below. Check for duplicates and delete what you don't need — nothing was merged by name.`,
+      );
+      setMergeOpen(false);
+      setMergeBrief("");
+    } catch {
+      setMergeError("Could not reach the server. Check your connection and try again.");
+    } finally {
+      setMerging(false);
+    }
+  }
+
   function collectIssues(): string[] {
     const found: string[] = [];
     data.deliverables.forEach((d, i) => {
@@ -241,6 +318,59 @@ export default function ReviewEditor() {
         aria-label="Plan title"
         className="h-11 rounded-lg border border-zinc-300 px-3 text-sm font-medium"
       />
+
+      {/* F5: add a second brief to the same plan */}
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setMergeOpen((v) => !v);
+            setMergeError(null);
+          }}
+          disabled={merging || saving}
+          className="h-11 self-start rounded-lg border border-zinc-300 px-4 text-sm font-medium disabled:opacity-40"
+        >
+          {mergeOpen ? "Close" : "+ Add another brief"}
+        </button>
+        {mergeOpen ? (
+          <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3">
+            <label htmlFor="second-brief" className="text-xs font-semibold text-zinc-700">
+              Second assignment brief
+            </label>
+            <textarea
+              id="second-brief"
+              value={mergeBrief}
+              onChange={(e) => setMergeBrief(e.target.value)}
+              rows={8}
+              maxLength={MAX_BRIEF}
+              placeholder="Paste the second brief here — it will be read by the AI and its deliverables and steps added below."
+              className="w-full rounded-lg border border-zinc-300 p-3 text-sm"
+            />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleMerge}
+                disabled={merging}
+                className="h-11 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {merging ? "Reading the brief…" : "Read and add it"}
+              </button>
+              <span className="text-xs text-zinc-500">
+                {mergeBrief.trim().length.toLocaleString()} / {MAX_BRIEF.toLocaleString()} characters
+              </span>
+            </div>
+            {merging ? (
+              <p className="text-xs text-zinc-600">This can take up to a minute.</p>
+            ) : null}
+          </div>
+        ) : null}
+        {mergeNote ? (
+          <p className="rounded-lg bg-teal-50 p-3 text-sm text-teal-800">{mergeNote}</p>
+        ) : null}
+        {mergeError ? (
+          <p role="alert" className="text-sm text-red-700">{mergeError}</p>
+        ) : null}
+      </div>
 
       {/* Deliverables */}
       <div className="flex flex-col gap-3">
