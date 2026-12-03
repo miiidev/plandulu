@@ -22,6 +22,7 @@ import {
   type PlanSummary,
 } from "@/lib/storage/planRepo";
 import { loadTimetable } from "@/lib/storage/timetableRepo";
+import { downloadPlanIcs } from "@/lib/calendar/ics";
 
 function todayInMalaysia(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur" }).format(
@@ -454,6 +455,16 @@ export default function PlanView() {
           className="h-12 rounded-lg bg-teal-700 text-sm font-semibold text-white disabled:opacity-50"
         >
           Re-plan from now
+        </button>
+        {/* F2: calendar export — client-side blob, no server route. */}
+        <button
+          type="button"
+          onClick={() => {
+            if (current) downloadPlanIcs(current.data, current.id, current.title);
+          }}
+          className="h-12 rounded-lg border border-zinc-300 text-sm font-medium text-zinc-700"
+        >
+          Add to calendar (.ics)
         </button>
         <Link href="/start" className="text-center text-sm text-teal-700 underline">
           Make another plan

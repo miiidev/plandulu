@@ -11,7 +11,9 @@ map, and gotchas.
 ## Phase 2 status
 
 - [x] **F4: PDF brief upload** — DONE (code), accepted by owner, deployed.
-- [x] **F1: One-off busy blocks UI** — DONE (code), awaiting owner
+- [x] **F1: One-off busy blocks UI** — DONE (code), accepted by owner,
+      deployed.
+- [x] **F2: Calendar export (.ics)** — DONE (code), awaiting owner
       acceptance.
 - [ ] **F5: Second brief in the same plan** — OWNER APPROVED the
       Review-level merge design (2026-12-03): "Add another brief" on Review
@@ -21,6 +23,36 @@ map, and gotchas.
       auto-merge by name; one document per plan. Not built yet.
 - [ ] F1, F2, F3, F6, F7, F8, F9 — not started. F9 needs a scope decision
       (in-app banner vs real push) before any work.
+
+## Decisions made (Phase 2, F2)
+
+- Pure module `src/lib/calendar/ics.ts` + tests in `tests/ics.test.ts`:
+  `planToIcs(plan, planId, { stamp?, planTitle? })`, `escapeIcsText`,
+  `foldLine`, `icsDateTime`, `icsStamp`, `icsFilename`, and the browser
+  helper `downloadPlanIcs` (blob download, same pattern as the backup
+  export; no server route, nothing stored or logged).
+- Signature note: the handover's contract is `planToIcs(plan, planId)`;
+  an options object carries `stamp` (DTSTAMP is required by RFC 5545 and
+  the module must stay pure — the repo convention is that "now" is always
+  an input) and `planTitle` (the title lives in the plans table row, not
+  in the PlanData document).
+- Timezone: inline VTIMEZONE (`TZID:Asia/Kuala_Lumpur`, fixed
+  TZOFFSETFROM/TO +0800 — Malaysia has no DST) and
+  `DTSTART;TZID=Asia/Kuala_Lumpur:` / `DTEND;...` on every event. Chosen
+  over bare UTC offsets for maximum compatibility (Google/Apple/Outlook
+  all honor a VTIMEZONE).
+- Done sessions are EXCLUDED from the export (decided and noted per the
+  spec's open point): the calendar should show the work still ahead.
+- DESCRIPTION = "deliverable name — plan title" (plan title only when the
+  step has no deliverable). UID = `<planId>-<sessionId>@plandulu`.
+- ICS correctness is unit tested: CRLF endings + final CRLF, 75-octet
+  folding where continuation lines count their leading space (fold limit
+  74 after the first line — caught by a test), UTF-8 multi-byte folding
+  (emoji never split on surrogate boundaries), escaping of
+  `\` `;` `,` and newlines.
+- Button "Add to calendar (.ics)" on the Plan screen under "Re-plan from
+  now" (secondary style, h-12). File name: `plandulu-<slug of title>.ics`.
+- No AI, no new data, no scheduler changes.
 
 ## Decisions made (Phase 2, F1)
 
