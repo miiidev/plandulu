@@ -316,7 +316,7 @@ export default function ReviewEditor() {
         onChange={(e) => setPlan({ ...plan, title: e.target.value })}
         maxLength={200}
         aria-label="Plan title"
-        className="h-11 rounded-lg border border-zinc-300 px-3 text-sm font-medium"
+        className="h-11 rounded-xl border border-zinc-300 px-3 text-sm font-medium"
       />
 
       {/* F5: add a second brief to the same plan */}
@@ -328,12 +328,12 @@ export default function ReviewEditor() {
             setMergeError(null);
           }}
           disabled={merging || saving}
-          className="h-11 self-start rounded-lg border border-zinc-300 px-4 text-sm font-medium disabled:opacity-40"
+          className="h-11 self-start rounded-xl border border-zinc-300 px-4 text-sm font-medium disabled:opacity-40"
         >
           {mergeOpen ? "Close" : "+ Add another brief"}
         </button>
         {mergeOpen ? (
-          <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3">
+          <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 shadow-sm p-3">
             <label htmlFor="second-brief" className="text-xs font-semibold text-zinc-700">
               Second assignment brief
             </label>
@@ -344,14 +344,14 @@ export default function ReviewEditor() {
               rows={8}
               maxLength={MAX_BRIEF}
               placeholder="Paste the second brief here — it will be read by the AI and its deliverables and steps added below."
-              className="w-full rounded-lg border border-zinc-300 p-3 text-sm"
+              className="w-full rounded-xl border border-zinc-300 p-3 text-sm"
             />
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleMerge}
                 disabled={merging}
-                className="h-11 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white disabled:opacity-50"
+                className="h-11 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] px-4 text-sm font-semibold text-white disabled:opacity-50"
               >
                 {merging ? "Reading the brief…" : "Read and add it"}
               </button>
@@ -365,7 +365,7 @@ export default function ReviewEditor() {
           </div>
         ) : null}
         {mergeNote ? (
-          <p className="rounded-lg bg-teal-50 p-3 text-sm text-teal-800">{mergeNote}</p>
+          <p className="rounded-xl bg-teal-50 p-3 text-sm text-teal-800">{mergeNote}</p>
         ) : null}
         {mergeError ? (
           <p role="alert" className="text-sm text-red-700">{mergeError}</p>
@@ -379,7 +379,7 @@ export default function ReviewEditor() {
           <button
             type="button"
             onClick={addDeliverable}
-            className="h-9 rounded-lg border border-zinc-300 px-3 text-xs font-medium"
+            className="h-9 rounded-xl border border-zinc-300 px-3 text-xs font-medium"
           >
             + Add
           </button>
@@ -397,7 +397,7 @@ export default function ReviewEditor() {
           return (
             <div
               key={d.id}
-              className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3"
+              className="flex flex-col gap-2 rounded-xl border border-zinc-200 shadow-sm p-3"
             >
               <div className="flex items-center gap-2">
                 <input
@@ -406,12 +406,12 @@ export default function ReviewEditor() {
                   onChange={(e) => updateDeliverable(d.id, { name: e.target.value })}
                   placeholder="What must be submitted"
                   maxLength={300}
-                  className="h-11 flex-1 rounded-lg border border-zinc-300 px-3 text-sm"
+                  className="h-11 flex-1 rounded-xl border border-zinc-300 px-3 text-sm"
                 />
                 <button
                   type="button"
                   onClick={() => removeDeliverable(d.id)}
-                  className="h-11 shrink-0 rounded-lg border border-red-200 px-3 text-xs font-medium text-red-700"
+                  className="h-11 shrink-0 rounded-xl border border-red-200 px-3 text-xs font-medium text-red-700"
                 >
                   Delete
                 </button>
@@ -428,7 +428,7 @@ export default function ReviewEditor() {
                     })
                   }
                   aria-label="Due date"
-                  className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+                  className="h-11 rounded-xl border border-zinc-300 px-3 text-sm"
                 />
                 <input
                   type="time"
@@ -440,7 +440,7 @@ export default function ReviewEditor() {
                     })
                   }
                   aria-label="Due time"
-                  className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+                  className="h-11 rounded-xl border border-zinc-300 px-3 text-sm"
                 />
                 <input
                   type="number"
@@ -454,7 +454,7 @@ export default function ReviewEditor() {
                     })
                   }
                   aria-label="Weight percent"
-                  className="h-11 w-24 rounded-lg border border-zinc-300 px-3 text-sm"
+                  className="h-11 w-24 rounded-xl border border-zinc-300 px-3 text-sm"
                 />
               </div>
               {needsConfirm ? (
@@ -466,7 +466,7 @@ export default function ReviewEditor() {
                     type="button"
                     disabled={!d.due_date}
                     onClick={() => updateDeliverable(d.id, { date_confirmed: true })}
-                    className="h-9 rounded-lg border border-zinc-300 px-3 text-xs font-medium disabled:opacity-40"
+                    className="h-9 rounded-xl border border-zinc-300 px-3 text-xs font-medium disabled:opacity-40"
                   >
                     Confirm date
                   </button>
@@ -484,7 +484,7 @@ export default function ReviewEditor() {
           <button
             type="button"
             onClick={addStep}
-            className="h-9 rounded-lg border border-zinc-300 px-3 text-xs font-medium"
+            className="h-9 rounded-xl border border-zinc-300 px-3 text-xs font-medium"
           >
             + Add
           </button>
@@ -499,7 +499,7 @@ export default function ReviewEditor() {
         {data.steps.map((s, index) => (
           <div
             key={s.id}
-            className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3"
+            className="flex flex-col gap-2 rounded-xl border border-zinc-200 shadow-sm p-3"
           >
             <div className="flex items-center gap-2">
               <span className="w-6 text-xs text-zinc-500">{index + 1}</span>
@@ -509,7 +509,7 @@ export default function ReviewEditor() {
                 onChange={(e) => updateStep(s.id, { title: e.target.value })}
                 placeholder="What you'll do"
                 maxLength={300}
-                className="h-11 flex-1 rounded-lg border border-zinc-300 px-3 text-sm"
+                className="h-11 flex-1 rounded-xl border border-zinc-300 px-3 text-sm"
               />
               <input
                 type="number"
@@ -518,7 +518,7 @@ export default function ReviewEditor() {
                 value={s.est_hours}
                 onChange={(e) => updateStep(s.id, { est_hours: Number(e.target.value) })}
                 aria-label="Estimated hours"
-                className="h-11 w-20 rounded-lg border border-zinc-300 px-3 text-sm"
+                className="h-11 w-20 rounded-xl border border-zinc-300 px-3 text-sm"
               />
               <span className="text-xs text-zinc-500">h</span>
             </div>
@@ -529,7 +529,7 @@ export default function ReviewEditor() {
                   updateStep(s.id, { deliverable_id: e.target.value || null })
                 }
                 aria-label="Deliverable"
-                className="h-11 rounded-lg border border-zinc-300 px-2 text-sm"
+                className="h-11 rounded-xl border border-zinc-300 px-2 text-sm"
               >
                 <option value="">No deliverable</option>
                 {data.deliverables.map((d) => (
@@ -554,7 +554,7 @@ export default function ReviewEditor() {
                 type="button"
                 onClick={() => moveStep(s.id, -1)}
                 disabled={index === 0}
-                className="h-9 rounded-lg border border-zinc-300 px-3 text-xs font-medium disabled:opacity-40"
+                className="h-9 rounded-xl border border-zinc-300 px-3 text-xs font-medium disabled:opacity-40"
               >
                 ↑ Up
               </button>
@@ -562,14 +562,14 @@ export default function ReviewEditor() {
                 type="button"
                 onClick={() => moveStep(s.id, 1)}
                 disabled={index === data.steps.length - 1}
-                className="h-9 rounded-lg border border-zinc-300 px-3 text-xs font-medium disabled:opacity-40"
+                className="h-9 rounded-xl border border-zinc-300 px-3 text-xs font-medium disabled:opacity-40"
               >
                 ↓ Down
               </button>
               <button
                 type="button"
                 onClick={() => removeStep(s.id)}
-                className="h-9 rounded-lg border border-red-200 px-3 text-xs font-medium text-red-700"
+                className="h-9 rounded-xl border border-red-200 px-3 text-xs font-medium text-red-700"
               >
                 Delete
               </button>
@@ -580,7 +580,7 @@ export default function ReviewEditor() {
 
       {/* Warnings and rubric (collapsed) */}
       {data.warnings.length > 0 ? (
-        <details className="rounded-lg border border-zinc-200 p-3">
+        <details className="rounded-xl border border-zinc-200 shadow-sm p-3">
           <summary className="text-sm font-semibold">
             Warnings from the model ({data.warnings.length})
           </summary>
@@ -593,7 +593,7 @@ export default function ReviewEditor() {
       ) : null}
 
       {data.rubric.length > 0 ? (
-        <details className="rounded-lg border border-zinc-200 p-3">
+        <details className="rounded-xl border border-zinc-200 shadow-sm p-3">
           <summary className="text-sm font-semibold">
             Rubric ({data.rubric.length})
           </summary>
@@ -621,7 +621,7 @@ export default function ReviewEditor() {
       {data.format_requirements.word_count ||
       data.format_requirements.citation_style ||
       data.format_requirements.other ? (
-        <details className="rounded-lg border border-zinc-200 p-3">
+        <details className="rounded-xl border border-zinc-200 shadow-sm p-3">
           <summary className="text-sm font-semibold">Format requirements</summary>
           <ul className="mt-2 flex flex-col gap-1 text-sm text-zinc-600">
             {data.format_requirements.word_count ? (
@@ -639,7 +639,7 @@ export default function ReviewEditor() {
 
       {/* Issues */}
       {issues.length > 0 ? (
-        <div role="alert" className="flex flex-col gap-1 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+        <div role="alert" className="flex flex-col gap-1 rounded-xl bg-red-50 p-3 text-sm text-red-700">
           {issues.map((issue) => (
             <p key={issue}>{issue}</p>
           ))}
@@ -650,7 +650,7 @@ export default function ReviewEditor() {
         type="button"
         onClick={scheduleIt}
         disabled={saving}
-        className="h-12 rounded-lg bg-teal-700 text-sm font-semibold text-white disabled:opacity-50"
+        className="h-12 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] text-sm font-semibold text-white disabled:opacity-50"
       >
         {saving ? "Scheduling…" : "Looks good, schedule it"}
       </button>

@@ -272,7 +272,7 @@ export default function SettingsView() {
       {notice ? (
         <p
           role="alert"
-          className={`rounded-lg p-3 text-sm ${
+          className={`rounded-xl p-3 text-sm ${
             notice.kind === "ok"
               ? "bg-teal-50 text-teal-800"
               : "bg-red-50 text-red-700"
@@ -284,7 +284,7 @@ export default function SettingsView() {
 
       {/* Trial: link Google (F6) */}
       {isAnonymous ? (
-        <div className="flex flex-col gap-2 rounded-lg border border-teal-200 bg-teal-50 p-4">
+        <div className="flex flex-col gap-2 rounded-xl border border-teal-200 bg-teal-50 p-4">
           <h2 className="text-sm font-semibold">You&apos;re on a trial</h2>
           <p className="text-xs text-zinc-600">
             This trial has its own account, so your plans and timetable are
@@ -296,7 +296,7 @@ export default function SettingsView() {
             type="button"
             onClick={handleLinkGoogle}
             disabled={linking}
-            className="h-11 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white disabled:opacity-50"
+            className="h-11 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] px-4 text-sm font-semibold text-white disabled:opacity-50"
           >
             {linking ? "Redirecting to Google…" : "Link your Google account"}
           </button>
@@ -304,7 +304,7 @@ export default function SettingsView() {
       ) : null}
 
       {/* Reminders (F9) */}
-      <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-4">
+      <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 shadow-sm p-4">
         <h2 className="text-sm font-semibold">Session reminders</h2>
         <p className="text-xs text-zinc-600">
           Get a push notification when a study session is about to start —
@@ -328,7 +328,7 @@ export default function SettingsView() {
             type="button"
             onClick={reminderState === "on" ? handleDisableReminders : handleEnableReminders}
             disabled={reminderBusy}
-            className="h-11 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white disabled:opacity-50"
+            className="h-11 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] px-4 text-sm font-semibold text-white disabled:opacity-50"
           >
             {reminderBusy
               ? "Working…"
@@ -340,7 +340,7 @@ export default function SettingsView() {
       </div>
 
       {/* Backup */}
-      <div className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4">
+      <div className="flex flex-col gap-3 rounded-xl border border-zinc-200 shadow-sm p-4">
         <h2 className="text-sm font-semibold">Backup</h2>
         <p className="text-xs text-zinc-500">
           {backupText}
@@ -352,7 +352,7 @@ export default function SettingsView() {
           type="button"
           onClick={handleExport}
           disabled={busy}
-          className="h-11 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white disabled:opacity-50"
+          className="h-11 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] px-4 text-sm font-semibold text-white disabled:opacity-50"
         >
           {busy ? "Exporting…" : "Export backup"}
         </button>
@@ -373,7 +373,7 @@ export default function SettingsView() {
             className="text-sm"
           />
           {importSummary ? (
-            <div className="flex flex-col gap-2 rounded-lg bg-zinc-50 p-3 text-sm">
+            <div className="flex flex-col gap-2 rounded-xl bg-zinc-50 p-3 text-sm">
               <p className="font-medium">{importSummary.text}</p>
               <p className="text-xs text-zinc-600">
                 Importing replaces your current plans and timetable.
@@ -383,7 +383,7 @@ export default function SettingsView() {
                   type="button"
                   onClick={confirmImport}
                   disabled={importing}
-                  className="h-11 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white disabled:opacity-50"
+                  className="h-11 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] px-4 text-sm font-semibold text-white disabled:opacity-50"
                 >
                   {importing ? "Importing…" : "Replace my data"}
                 </button>
@@ -393,7 +393,7 @@ export default function SettingsView() {
                     setImportSummary(null);
                     if (fileRef.current) fileRef.current.value = "";
                   }}
-                  className="h-11 rounded-lg border border-zinc-300 px-4 text-sm font-medium"
+                  className="h-11 rounded-xl border border-zinc-300 px-4 text-sm font-medium"
                 >
                   Cancel
                 </button>
@@ -404,18 +404,18 @@ export default function SettingsView() {
       </div>
 
       {/* Timetable */}
-      <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-4">
+      <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 shadow-sm p-4">
         <h2 className="text-sm font-semibold">Timetable</h2>
         <Link
           href="/timetable"
-          className="flex h-11 items-center justify-center rounded-lg border border-zinc-300 text-sm font-medium"
+          className="flex h-11 items-center justify-center rounded-xl border border-zinc-300 text-sm font-medium"
         >
           Edit timetable
         </Link>
       </div>
 
       {/* Danger zone */}
-      <div className="flex flex-col gap-2 rounded-lg border border-red-200 p-4">
+      <div className="flex flex-col gap-2 rounded-xl border border-red-200 p-4">
         <h2 className="text-sm font-semibold text-red-700">Delete my data</h2>
         <p className="text-xs text-zinc-600">
           Permanently deletes your plans and timetable. Usage counters are kept.
@@ -430,14 +430,14 @@ export default function SettingsView() {
                 type="button"
                 onClick={handleDelete}
                 disabled={deleting}
-                className="h-11 rounded-lg bg-red-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
+                className="h-11 rounded-xl bg-red-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
               >
                 {deleting ? "Deleting…" : "Yes, delete everything"}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmDelete(false)}
-                className="h-11 rounded-lg border border-zinc-300 px-4 text-sm font-medium"
+                className="h-11 rounded-xl border border-zinc-300 px-4 text-sm font-medium"
               >
                 Keep my data
               </button>
@@ -447,7 +447,7 @@ export default function SettingsView() {
           <button
             type="button"
             onClick={() => setConfirmDelete(true)}
-            className="h-11 rounded-lg border border-red-300 px-4 text-sm font-medium text-red-700"
+            className="h-11 rounded-xl border border-red-300 px-4 text-sm font-medium text-red-700"
           >
             Delete my data
           </button>
@@ -458,7 +458,7 @@ export default function SettingsView() {
       <button
         type="button"
         onClick={handleSignOut}
-        className="h-11 rounded-lg border border-zinc-300 px-4 text-sm font-medium"
+        className="h-11 rounded-xl border border-zinc-300 px-4 text-sm font-medium"
       >
         Sign out
       </button>

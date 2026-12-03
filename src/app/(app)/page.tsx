@@ -53,14 +53,14 @@ export default function HomePage() {
 
       <Link
         href="/start"
-        className="flex h-11 items-center justify-center rounded-lg bg-teal-700 text-sm font-semibold text-white"
+        className="flex h-11 items-center justify-center rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] text-sm font-semibold text-white"
       >
         Make my plan →
       </Link>
 
       <Link
         href="/timetable"
-        className="flex h-11 items-center justify-center rounded-lg border border-zinc-300 text-sm font-medium"
+        className="flex h-11 items-center justify-center rounded-xl border border-zinc-300 text-sm font-medium"
       >
         Set up / edit your timetable
       </Link>
@@ -75,7 +75,7 @@ export default function HomePage() {
         type="button"
         onClick={handleSignOut}
         disabled={signingOut}
-        className="h-11 rounded-lg border border-zinc-300 px-4 text-sm font-medium disabled:opacity-50"
+        className="h-11 rounded-xl border border-zinc-300 px-4 text-sm font-medium disabled:opacity-50"
       >
         {signingOut ? "Signing out…" : "Sign out"}
       </button>

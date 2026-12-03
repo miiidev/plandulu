@@ -149,7 +149,7 @@ export default function StartForm() {
         rows={12}
         maxLength={MAX_BRIEF}
         placeholder="Paste the full brief here — tasks, due dates, marks, word counts, submission instructions…"
-        className="w-full rounded-lg border border-zinc-300 p-3 text-sm"
+        className="w-full rounded-xl border border-zinc-300 p-3 text-sm"
       />
       <div className="flex justify-between text-xs">
         <span className={tooShort ? "text-amber-700" : "text-zinc-500"}>
@@ -164,7 +164,7 @@ export default function StartForm() {
       <div className="flex flex-wrap items-center gap-3">
         <label
           htmlFor="pdf-upload"
-          className={`inline-flex h-11 items-center rounded-lg border border-zinc-300 px-4 text-sm font-medium text-zinc-800 ${
+          className={`inline-flex h-11 items-center rounded-xl border border-zinc-300 px-4 text-sm font-medium text-zinc-800 ${
             pdfBusy || submitting ? "opacity-50" : ""
           }`}
         >
@@ -205,7 +205,7 @@ export default function StartForm() {
           type="date"
           value={today}
           onChange={(e) => setToday(e.target.value)}
-          className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+          className="h-11 rounded-xl border border-zinc-300 px-3 text-sm"
         />
       </div>
 
@@ -213,7 +213,7 @@ export default function StartForm() {
         type="button"
         onClick={makePlan}
         disabled={submitting}
-        className="h-12 rounded-lg bg-teal-700 text-sm font-semibold text-white disabled:opacity-50"
+        className="h-12 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] text-sm font-semibold text-white disabled:opacity-50"
       >
         {submitting ? "Reading the brief…" : "Make my plan"}
       </button>
@@ -225,7 +225,7 @@ export default function StartForm() {
       {error ? (
         <div
           role="alert"
-          className={`flex flex-col gap-2 rounded-lg p-3 text-sm ${
+          className={`flex flex-col gap-2 rounded-xl p-3 text-sm ${
             error.kind === "limit"
               ? "bg-amber-50 text-amber-800"
               : error.kind === "invalid"

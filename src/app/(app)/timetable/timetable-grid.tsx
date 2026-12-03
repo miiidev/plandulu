@@ -277,7 +277,7 @@ export default function TimetableGrid({ classes, onChange }: Props) {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        className="relative touch-none select-none rounded-lg border border-zinc-200 bg-white"
+        className="relative touch-none select-none rounded-xl border border-zinc-200 shadow-sm bg-white"
         style={{
           height: GRID_ROWS * ROW_H,
           backgroundImage:
@@ -381,7 +381,7 @@ export default function TimetableGrid({ classes, onChange }: Props) {
 
       {/* Name form (after drag-create or tap) */}
       {draft ? (
-        <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3">
+        <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 shadow-sm p-3">
           <p className="text-xs font-semibold text-zinc-700">
             {draft.id ? `Edit class — ${DAY_NAMES[draft.day]}` : `Name this class — ${DAY_NAMES[draft.day]}`}
           </p>
@@ -392,7 +392,7 @@ export default function TimetableGrid({ classes, onChange }: Props) {
             placeholder="Class name, e.g. Data Structures"
             maxLength={100}
             aria-label="Class name"
-            className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+            className="h-11 rounded-xl border border-zinc-300 px-3 text-sm"
           />
           <div className="flex items-center gap-2">
             <input
@@ -400,7 +400,7 @@ export default function TimetableGrid({ classes, onChange }: Props) {
               value={draft.start}
               onChange={(e) => setDraft({ ...draft, start: e.target.value })}
               aria-label="Start time"
-              className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+              className="h-11 rounded-xl border border-zinc-300 px-3 text-sm"
             />
             <span className="text-sm text-zinc-500">to</span>
             <input
@@ -408,14 +408,14 @@ export default function TimetableGrid({ classes, onChange }: Props) {
               value={draft.end}
               onChange={(e) => setDraft({ ...draft, end: e.target.value })}
               aria-label="End time"
-              className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+              className="h-11 rounded-xl border border-zinc-300 px-3 text-sm"
             />
           </div>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={submitDraft}
-              className="h-11 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white"
+              className="h-11 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] px-4 text-sm font-semibold text-white"
             >
               {draft.id ? "Update" : "Add class"}
             </button>
@@ -423,7 +423,7 @@ export default function TimetableGrid({ classes, onChange }: Props) {
               <button
                 type="button"
                 onClick={removeDraft}
-                className="h-11 rounded-lg border border-red-200 px-3 text-xs font-medium text-red-700"
+                className="h-11 rounded-xl border border-red-200 px-3 text-xs font-medium text-red-700"
               >
                 Delete
               </button>
@@ -434,7 +434,7 @@ export default function TimetableGrid({ classes, onChange }: Props) {
                 setDraft(null);
                 setIssues([]);
               }}
-              className="h-11 rounded-lg border border-zinc-300 px-4 text-sm font-medium"
+              className="h-11 rounded-xl border border-zinc-300 px-4 text-sm font-medium"
             >
               Cancel
             </button>

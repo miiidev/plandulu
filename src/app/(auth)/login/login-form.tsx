@@ -70,9 +70,14 @@ export default function LoginForm() {
   return (
     <section className="mx-auto flex w-full max-w-sm flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Assignment Divider
-        </h1>
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-700 text-xs font-bold text-white shadow-sm">
+            AD
+          </span>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Assignment Divider
+          </h1>
+        </div>
         <p className="mt-2 text-sm text-zinc-600">
           Turn your assignment brief into a study plan that fits your real
           free time.
@@ -83,7 +88,7 @@ export default function LoginForm() {
         type="button"
         onClick={handleGoogle}
         disabled={loading}
-        className="h-12 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white disabled:opacity-50"
+        className="h-12 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] px-4 text-sm font-semibold text-white disabled:opacity-50"
       >
         {loadingKind === "google"
           ? "Redirecting to Google…"
@@ -94,7 +99,7 @@ export default function LoginForm() {
         type="button"
         onClick={handleAnonymous}
         disabled={loading}
-        className="h-12 rounded-lg border border-zinc-300 px-4 text-sm font-medium text-zinc-700 disabled:opacity-50"
+        className="h-12 rounded-xl border border-zinc-300 px-4 text-sm font-medium text-zinc-700 disabled:opacity-50"
       >
         {loadingKind === "anonymous" ? "Starting…" : "Try without an account"}
       </button>

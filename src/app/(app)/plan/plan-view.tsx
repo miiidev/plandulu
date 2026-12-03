@@ -239,7 +239,7 @@ export default function PlanView() {
         </p>
         <Link
           href="/start"
-          className="flex h-11 items-center justify-center rounded-lg bg-teal-700 text-sm font-semibold text-white"
+          className="flex h-11 items-center justify-center rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] text-sm font-semibold text-white"
         >
           Make my plan →
         </Link>
@@ -278,7 +278,7 @@ export default function PlanView() {
             type="button"
             onClick={() => handleMove(step.id, session)}
             disabled={busy}
-            className="h-9 shrink-0 rounded-lg border border-zinc-300 px-3 text-xs font-medium disabled:opacity-40"
+            className="h-9 shrink-0 rounded-xl border border-zinc-300 px-3 text-xs font-medium disabled:opacity-40"
           >
             Move
           </button>
@@ -300,7 +300,7 @@ export default function PlanView() {
             <select
               value={current.id}
               onChange={(e) => router.push(`/plan?id=${e.target.value}`)}
-              className="h-9 flex-1 rounded-lg border border-zinc-300 px-2 text-sm"
+              className="h-9 flex-1 rounded-xl border border-zinc-300 px-2 text-sm"
             >
               {plans.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -314,7 +314,7 @@ export default function PlanView() {
 
       {/* Overload banner */}
       {overload.length > 0 ? (
-        <div className="flex flex-col gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+        <div className="flex flex-col gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
           {overload.map((o) => (
             <p key={o.deliverableId}>
               About {Math.round(o.hoursShort)} hours do not fit before{" "}
@@ -330,7 +330,7 @@ export default function PlanView() {
 
       {/* Per-deliverable progress */}
       {current.data.deliverables.length > 0 ? (
-        <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3">
+        <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 shadow-sm p-3">
           {current.data.deliverables.map((d) => {
             const entry = progress.get(d.id) ?? { doneHours: 0, totalHours: 0 };
             const percent =
@@ -348,7 +348,7 @@ export default function PlanView() {
                 </div>
                 <div className="h-2 rounded-full bg-zinc-200">
                   <div
-                    className="h-2 rounded-full bg-teal-600"
+                    className="h-2 rounded-full bg-gradient-to-r from-teal-600 to-teal-400"
                     style={{ width: `${percent}%` }}
                   />
                 </div>
@@ -360,7 +360,7 @@ export default function PlanView() {
 
       {/* What you're marked on (F3, collapsed by default) */}
       {current.data.rubric.length > 0 ? (
-        <details className="rounded-lg border border-zinc-200 p-3">
+        <details className="rounded-xl border border-zinc-200 shadow-sm p-3">
           <summary className="text-sm font-semibold">
             What you&apos;re marked on
           </summary>
@@ -446,7 +446,7 @@ export default function PlanView() {
 
       {/* Later (collapsed) */}
       {groups.later.length > 0 ? (
-        <details className="rounded-lg border border-zinc-200 p-3">
+        <details className="rounded-xl border border-zinc-200 shadow-sm p-3">
           <summary className="text-sm font-semibold">
             Later ({groups.later.reduce((n, g) => n + g.rows.length, 0)} sessions)
           </summary>
@@ -463,7 +463,7 @@ export default function PlanView() {
 
       {/* Needs a date */}
       {needsDate.length > 0 ? (
-        <div className="rounded-lg bg-zinc-50 p-3 text-sm text-zinc-700">
+        <div className="rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700">
           <p className="font-semibold">Needs a date</p>
           <p className="text-xs">
             These deliverables are not scheduled yet:{" "}
@@ -475,7 +475,7 @@ export default function PlanView() {
 
       {/* Unscheduled */}
       {unscheduledSteps.length > 0 ? (
-        <div className="rounded-lg bg-zinc-50 p-3 text-sm text-zinc-700">
+        <div className="rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700">
           <p className="font-semibold">Unscheduled</p>
           <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4 text-xs">
             {unscheduledSteps.map((s) => (
@@ -495,7 +495,7 @@ export default function PlanView() {
           type="button"
           onClick={handleReplan}
           disabled={busy}
-          className="h-12 rounded-lg bg-teal-700 text-sm font-semibold text-white disabled:opacity-50"
+          className="h-12 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] text-sm font-semibold text-white disabled:opacity-50"
         >
           Re-plan from now
         </button>
@@ -505,7 +505,7 @@ export default function PlanView() {
           onClick={() => {
             if (current) downloadPlanIcs(current.data, current.id, current.title);
           }}
-          className="h-12 rounded-lg border border-zinc-300 text-sm font-medium text-zinc-700"
+          className="h-12 rounded-xl border border-zinc-300 text-sm font-medium text-zinc-700"
         >
           Add to calendar (.ics)
         </button>

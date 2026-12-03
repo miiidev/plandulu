@@ -238,13 +238,13 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
       </div>
 
       {loadError ? (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
           Could not load your saved timetable. You can still edit and save.
         </p>
       ) : null}
 
       {data.skipped ? (
-        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
           You skipped the timetable — the app uses default hours (3 h on
           weekdays, 4 h on weekends). Add a class and save to switch to your
           real timetable.
@@ -257,9 +257,9 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
           type="button"
           onClick={() => setSkin("grid")}
           aria-pressed={skin === "grid"}
-          className={`h-11 flex-1 rounded-lg text-xs font-medium ${
+          className={`h-11 flex-1 rounded-xl text-xs font-medium ${
             skin === "grid"
-              ? "bg-teal-700 text-white"
+              ? "bg-teal-700 shadow-sm transition-transform active:scale-[0.98] text-white"
               : "border border-zinc-300 text-zinc-700"
           }`}
         >
@@ -269,9 +269,9 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
           type="button"
           onClick={() => setSkin("list")}
           aria-pressed={skin === "list"}
-          className={`h-11 flex-1 rounded-lg text-xs font-medium ${
+          className={`h-11 flex-1 rounded-xl text-xs font-medium ${
             skin === "list"
-              ? "bg-teal-700 text-white"
+              ? "bg-teal-700 shadow-sm transition-transform active:scale-[0.98] text-white"
               : "border border-zinc-300 text-zinc-700"
           }`}
         >
@@ -298,9 +298,9 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
               setActiveDay(day as Day);
               resetForm();
             }}
-            className={`h-11 rounded-lg text-xs font-medium ${
+            className={`h-11 rounded-xl text-xs font-medium ${
               activeDay === day
-                ? "bg-teal-700 text-white"
+                ? "bg-teal-700 shadow-sm transition-transform active:scale-[0.98] text-white"
                 : "border border-zinc-300 text-zinc-700"
             }`}
           >
@@ -318,7 +318,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
         {dayClasses.length === 0 ? (
           <p className="text-sm text-zinc-500">No classes on this day.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-zinc-200 rounded-lg border border-zinc-200">
+          <ul className="flex flex-col divide-y divide-zinc-200 rounded-xl border border-zinc-200">
             {dayClasses.map((c) => (
               <li
                 key={c.id}
@@ -334,14 +334,14 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
                   <button
                     type="button"
                     onClick={() => editClass(c)}
-                    className="h-9 rounded-lg border border-zinc-300 px-3 text-xs font-medium"
+                    className="h-9 rounded-xl border border-zinc-300 px-3 text-xs font-medium"
                   >
                     Edit
                   </button>
                   <button
                     type="button"
                     onClick={() => removeClass(c.id)}
-                    className="h-9 rounded-lg border border-red-200 px-3 text-xs font-medium text-red-700"
+                    className="h-9 rounded-xl border border-red-200 px-3 text-xs font-medium text-red-700"
                   >
                     Delete
                   </button>
@@ -352,7 +352,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
         )}
 
         {/* Add / edit class form */}
-        <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3">
+        <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 shadow-sm p-3">
           <p className="text-xs font-semibold text-zinc-700">
             {form.id ? "Edit class" : "Add a class"}
           </p>
@@ -362,7 +362,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
             onChange={(e) => setForm({ ...form, name: e.target.value })}
             placeholder="Class name, e.g. Data Structures"
             maxLength={100}
-            className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+            className="h-11 rounded-xl border border-zinc-300 px-3 text-sm"
           />
           <div className="flex items-center gap-2">
             <input
@@ -370,7 +370,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
               value={form.start}
               onChange={(e) => setForm({ ...form, start: e.target.value })}
               aria-label="Start time"
-              className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+              className="h-11 rounded-xl border border-zinc-300 px-3 text-sm"
             />
             <span className="text-sm text-zinc-500">to</span>
             <input
@@ -378,12 +378,12 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
               value={form.end}
               onChange={(e) => setForm({ ...form, end: e.target.value })}
               aria-label="End time"
-              className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+              className="h-11 rounded-xl border border-zinc-300 px-3 text-sm"
             />
             <button
               type="button"
               onClick={submitClass}
-              className="ml-auto h-11 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white"
+              className="ml-auto h-11 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] px-4 text-sm font-semibold text-white"
             >
               {form.id ? "Update" : "Add"}
             </button>
@@ -413,12 +413,12 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
               setCopyDays(new Set());
             }}
             disabled={dayClasses.length === 0}
-            className="h-11 self-start rounded-lg border border-zinc-300 px-4 text-sm font-medium disabled:opacity-40"
+            className="h-11 self-start rounded-xl border border-zinc-300 px-4 text-sm font-medium disabled:opacity-40"
           >
             Copy {DAY_NAMES[activeDay]} to other days…
           </button>
           {copyOpen ? (
-            <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3">
+            <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 shadow-sm p-3">
               <p className="text-xs text-zinc-600">
                 Replaces those days&apos; classes with copies of{" "}
                 {DAY_NAMES[activeDay]}. This replaces what was there.
@@ -428,7 +428,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
                   day === activeDay ? null : (
                     <label
                       key={name}
-                      className="flex h-11 items-center gap-2 rounded-lg border border-zinc-300 px-3 text-xs"
+                      className="flex h-11 items-center gap-2 rounded-xl border border-zinc-300 px-3 text-xs"
                     >
                       <input
                         type="checkbox"
@@ -444,7 +444,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
                 type="button"
                 onClick={doCopy}
                 disabled={copyDays.size === 0}
-                className="h-11 self-start rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white disabled:opacity-40"
+                className="h-11 self-start rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] px-4 text-sm font-semibold text-white disabled:opacity-40"
               >
                 Copy
               </button>
@@ -457,7 +457,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
       )}
 
       {/* Study window and daily maximum */}
-      <div className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-3">
+      <div className="flex flex-col gap-3 rounded-xl border border-zinc-200 shadow-sm p-3">
         <h2 className="text-sm font-semibold">Study hours</h2>
         <div className="flex items-center gap-2">
           <label className="text-xs text-zinc-600" htmlFor="window-start">
@@ -472,7 +472,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
                 studyWindow: { ...data.studyWindow, start: e.target.value },
               })
             }
-            className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+            className="h-11 rounded-xl border border-zinc-300 px-3 text-sm"
           />
           <span className="text-sm text-zinc-500">to</span>
           <input
@@ -482,7 +482,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
               update({ studyWindow: { ...data.studyWindow, end: e.target.value } })
             }
             aria-label="Study window end"
-            className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+            className="h-11 rounded-xl border border-zinc-300 px-3 text-sm"
           />
         </div>
         <div className="flex items-center gap-2">
@@ -497,7 +497,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
             step={1}
             value={data.maxHoursPerDay}
             onChange={(e) => update({ maxHoursPerDay: Number(e.target.value) })}
-            className="h-11 w-20 rounded-lg border border-zinc-300 px-3 text-sm"
+            className="h-11 w-20 rounded-xl border border-zinc-300 px-3 text-sm"
           />
         </div>
         {/* F7: mandatory breaks between sessions */}
@@ -513,7 +513,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
                 breakMinutes: Number(e.target.value) as TimetableData["breakMinutes"],
               })
             }
-            className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+            className="h-11 rounded-xl border border-zinc-300 px-3 text-sm"
           >
             <option value={0}>No breaks</option>
             <option value={10}>10 minutes</option>
@@ -537,9 +537,9 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
                 type="button"
                 onClick={() => update({ preferredTime: value })}
                 aria-pressed={data.preferredTime === value}
-                className={`h-11 flex-1 rounded-lg text-xs font-medium ${
+                className={`h-11 flex-1 rounded-xl text-xs font-medium ${
                   data.preferredTime === value
-                    ? "bg-teal-700 text-white"
+                    ? "bg-teal-700 shadow-sm transition-transform active:scale-[0.98] text-white"
                     : "border border-zinc-300 text-zinc-700"
                 }`}
               >
@@ -555,7 +555,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
       </div>
 
       {/* Days off & one-off busy blocks (F1) */}
-      <div className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-3">
+      <div className="flex flex-col gap-3 rounded-xl border border-zinc-200 shadow-sm p-3">
         <h2 className="text-sm font-semibold">Days off &amp; one-off blocks</h2>
         <p className="text-xs text-zinc-600">
           Days off remove the whole day from planning. One-off blocks remove
@@ -575,12 +575,12 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
               setDayOffDate(e.target.value);
               setDayOffError(null);
             }}
-            className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+            className="h-11 rounded-xl border border-zinc-300 px-3 text-sm"
           />
           <button
             type="button"
             onClick={addDayOffAction}
-            className="h-11 rounded-lg border border-zinc-300 px-4 text-sm font-medium"
+            className="h-11 rounded-xl border border-zinc-300 px-4 text-sm font-medium"
           >
             Add
           </button>
@@ -591,7 +591,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
           </p>
         ) : null}
         {data.daysOff.length > 0 ? (
-          <ul className="flex flex-col divide-y divide-zinc-200 rounded-lg border border-zinc-200">
+          <ul className="flex flex-col divide-y divide-zinc-200 rounded-xl border border-zinc-200">
             {data.daysOff.map((d) => (
               <li
                 key={d}
@@ -603,7 +603,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
                   onClick={() =>
                     update({ daysOff: data.daysOff.filter((x) => x !== d) })
                   }
-                  className="h-9 shrink-0 rounded-lg border border-red-200 px-3 text-xs font-medium text-red-700"
+                  className="h-9 shrink-0 rounded-xl border border-red-200 px-3 text-xs font-medium text-red-700"
                 >
                   Remove
                 </button>
@@ -617,7 +617,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
         {data.busy.length === 0 ? (
           <p className="text-sm text-zinc-500">No one-off blocks.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-zinc-200 rounded-lg border border-zinc-200">
+          <ul className="flex flex-col divide-y divide-zinc-200 rounded-xl border border-zinc-200">
             {sortBusy(data.busy).map((b) => (
               <li
                 key={b.id}
@@ -638,14 +638,14 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
                   <button
                     type="button"
                     onClick={() => editBusy(b)}
-                    className="h-9 rounded-lg border border-zinc-300 px-3 text-xs font-medium"
+                    className="h-9 rounded-xl border border-zinc-300 px-3 text-xs font-medium"
                   >
                     Edit
                   </button>
                   <button
                     type="button"
                     onClick={() => removeBusy(b.id)}
-                    className="h-9 rounded-lg border border-red-200 px-3 text-xs font-medium text-red-700"
+                    className="h-9 rounded-xl border border-red-200 px-3 text-xs font-medium text-red-700"
                   >
                     Delete
                   </button>
@@ -656,7 +656,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
         )}
 
         {/* Add / edit busy block form */}
-        <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3">
+        <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 shadow-sm p-3">
           <p className="text-xs font-semibold text-zinc-700">
             {busyForm.id ? "Edit block" : "Add a block"}
           </p>
@@ -665,7 +665,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
             aria-label="Block date"
             value={busyForm.date}
             onChange={(e) => setBusyForm({ ...busyForm, date: e.target.value })}
-            className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+            className="h-11 rounded-xl border border-zinc-300 px-3 text-sm"
           />
           <div className="flex items-center gap-2">
             <input
@@ -673,7 +673,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
               value={busyForm.start}
               onChange={(e) => setBusyForm({ ...busyForm, start: e.target.value })}
               aria-label="Start time (optional)"
-              className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+              className="h-11 rounded-xl border border-zinc-300 px-3 text-sm"
             />
             <span className="text-sm text-zinc-500">to</span>
             <input
@@ -681,7 +681,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
               value={busyForm.end}
               onChange={(e) => setBusyForm({ ...busyForm, end: e.target.value })}
               aria-label="End time (optional)"
-              className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+              className="h-11 rounded-xl border border-zinc-300 px-3 text-sm"
             />
           </div>
           <p className="text-xs text-zinc-500">
@@ -694,13 +694,13 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
             placeholder="Note, e.g. Family trip"
             maxLength={200}
             aria-label="Note (optional)"
-            className="h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+            className="h-11 rounded-xl border border-zinc-300 px-3 text-sm"
           />
           <div className="flex gap-2">
             <button
               type="button"
               onClick={submitBusy}
-              className="h-11 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white"
+              className="h-11 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] px-4 text-sm font-semibold text-white"
             >
               {busyForm.id ? "Update" : "Add"}
             </button>
@@ -708,7 +708,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
               <button
                 type="button"
                 onClick={resetBusyForm}
-                className="h-11 rounded-lg border border-zinc-300 px-4 text-sm"
+                className="h-11 rounded-xl border border-zinc-300 px-4 text-sm"
               >
                 Cancel editing
               </button>
@@ -726,7 +726,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
       {issues.length > 0 ? (
         <div
           role="alert"
-          className="flex flex-col gap-1 rounded-lg bg-red-50 p-3 text-sm text-red-700"
+          className="flex flex-col gap-1 rounded-xl bg-red-50 p-3 text-sm text-red-700"
         >
           {issues.map((issue) => (
             <p key={issue.message}>{issue.message}</p>
@@ -745,7 +745,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
           type="button"
           onClick={() => save()}
           disabled={saving}
-          className="h-12 rounded-lg bg-teal-700 text-sm font-semibold text-white disabled:opacity-50"
+          className="h-12 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] text-sm font-semibold text-white disabled:opacity-50"
         >
           {saveState === "saving"
             ? "Saving…"
@@ -757,7 +757,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
           type="button"
           onClick={() => save(skippedTimetable())}
           disabled={saving}
-          className="h-12 rounded-lg border border-zinc-300 text-sm font-medium text-zinc-700 disabled:opacity-50"
+          className="h-12 rounded-xl border border-zinc-300 text-sm font-medium text-zinc-700 disabled:opacity-50"
         >
           Skip for now
         </button>
