@@ -16,9 +16,11 @@ import {
 } from "@/lib/planView";
 import { createClient } from "@/lib/supabase/client";
 import {
+  deletePlan,
   listPlans,
   loadPlan,
   updatePlan,
+  updatePlanRow,
   type PlanSummary,
 } from "@/lib/storage/planRepo";
 import { loadTimetable } from "@/lib/storage/timetableRepo";
@@ -59,53 +61,110 @@ export default function PlanView() {
   const [note, setNote] = useState<string | null>(null);
   const [now, setNow] = useState<{ today: YMD; now: string } | null>(null);
   const snapshotRef = useRef<PlanData | null>(null);
+  // Plan management (gap fixes): rename / edit / delete + empty state.
+  const [empty, setEmpty] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [renameDraft, setRenameDraft] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   // Load the plan list, the selected plan (or the most recent) and the
   // timetable. The timetable fetch runs in parallel with the plan chain,
   // and "now" is set immediately (it is just the client clock) so the
-  // screen renders as soon as the plan itself is ready.
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const supabase = createClient();
-      setNow({ today: todayInMalaysia(), now: nowInMalaysia() });
-      const timetablePromise = loadTimetable(supabase).catch(
-        () => null, // fall back to the default timetable rules
-      );
-      try {
-        const list = await listPlans(supabase);
-        if (cancelled) return;
-        setPlans(list);
-        const targetId =
-          idParam && list.some((p) => p.id === idParam) ? idParam : list[0]?.id;
-        if (!targetId) {
-          setTimetable(await timetablePromise);
-          return;
-        }
-        const loaded = await loadPlan(supabase, targetId);
-        if (cancelled) return;
-        if (!loaded) {
-          setLoadError("That plan could not be loaded.");
-          setTimetable(await timetablePromise);
-          return;
-        }
-        setCurrent(loaded);
-      } catch (e) {
-        if (!cancelled) {
-          setLoadError(e instanceof Error ? e.message : "Could not load the plan.");
-        }
+  // screen renders as soon as the plan itself is ready. Extracted so
+  // plan management (rename/delete) can reload without a navigation.
+  const load = useCallback(async () => {
+    const supabase = createClient();
+    const timetablePromise = loadTimetable(supabase).catch(
+      () => null, // fall back to the default timetable rules
+    );
+    // Yield before the first setState: no synchronous state updates inside
+    // the effect body (React cascade rule / hooks lint).
+    await Promise.resolve();
+    setEmpty(false);
+    setNow({ today: todayInMalaysia(), now: nowInMalaysia() });
+    try {
+      const list = await listPlans(supabase);
+      setPlans(list);
+      if (list.length === 0) {
+        setEmpty(true);
+        setTimetable(await timetablePromise);
+        return;
       }
-      if (cancelled) return;
-      setTimetable(await timetablePromise);
-    })();
-    return () => {
-      cancelled = true;
-    };
+      const targetId =
+        idParam && list.some((p) => p.id === idParam) ? idParam : list[0]?.id;
+      if (!targetId) {
+        setTimetable(await timetablePromise);
+        return;
+      }
+      const loaded = await loadPlan(supabase, targetId);
+      if (!loaded) {
+        setLoadError("That plan could not be loaded.");
+        setTimetable(await timetablePromise);
+        return;
+      }
+      setCurrent(loaded);
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : "Could not load the plan.");
+    }
+    setTimetable(await timetablePromise);
   }, [idParam]);
+
+  useEffect(() => {
+    // Async continuation keeps the effect body free of synchronous
+    // state updates (React cascade rule / hooks lint).
+    void Promise.resolve().then(load);
+  }, [load]);
 
   const refreshNow = useCallback(() => {
     setNow({ today: todayInMalaysia(), now: nowInMalaysia() });
   }, []);
+
+  // Plan management (gap fixes): rename, delete.
+  async function handleRename() {
+    if (!current || !renameDraft.trim()) return;
+    setBusy(true);
+    setNote(null);
+    try {
+      const supabase = createClient();
+      await updatePlanRow(supabase, current.id, { title: renameDraft });
+      const title = renameDraft.trim().slice(0, 200) || current.title;
+      setCurrent({ ...current, title });
+      setPlans(
+        (list) => list?.map((p) => (p.id === current.id ? { ...p, title } : p)) ?? null,
+      );
+      setRenaming(false);
+      setNote("Plan renamed.");
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : "Could not rename the plan.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeletePlan() {
+    if (!current) return;
+    setDeleting(true);
+    setNote(null);
+    try {
+      const supabase = createClient();
+      await deletePlan(supabase, current.id);
+      const remaining = (plans?.length ?? 1) - 1;
+      setConfirmDelete(false);
+      setPlans((list) => list?.filter((p) => p.id !== current.id) ?? null);
+      if (remaining === 0) {
+        setEmpty(true);
+        setCurrent(null);
+      } else {
+        setCurrent(null);
+        await load(); // pick the most recent remaining plan
+      }
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : "Could not delete the plan.");
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   /** Apply a change locally, save it, revert on failure. */
   const applyChange = useCallback(
@@ -251,6 +310,24 @@ export default function PlanView() {
     );
   }
 
+  if (empty) {
+    return (
+      <section className="flex flex-col items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-8 text-center shadow-sm">
+        <p className="text-sm font-semibold">No plans yet</p>
+        <p className="text-sm text-zinc-600">
+          Paste an assignment brief and get a study plan that fits your real
+          free time.
+        </p>
+        <Link
+          href="/start"
+          className="mt-1 flex h-12 items-center justify-center rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] px-4 text-sm font-semibold text-white"
+        >
+          Make my plan →
+        </Link>
+      </section>
+    );
+  }
+
   if (!current || !groups) {
     return <p className="text-sm text-zinc-600">Loading…</p>;
   }
@@ -295,25 +372,108 @@ export default function PlanView() {
 
   return (
     <section className="flex flex-col gap-6">
-      {/* Header + plan switcher */}
+      {/* Header + plan switcher + management (rename / edit / delete) */}
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{current.title}</h1>
-        {plans.length > 1 ? (
-          <label className="flex items-center gap-2 text-xs text-zinc-600">
-            Plan
-            <select
-              value={current.id}
-              onChange={(e) => router.push(`/plan?id=${e.target.value}`)}
-              className="h-9 flex-1 rounded-xl border border-zinc-300 px-2 text-sm"
-            >
-              {plans.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
+        {renaming ? (
+          <div className="flex flex-col gap-2">
+            <input
+              type="text"
+              value={renameDraft}
+              onChange={(e) => setRenameDraft(e.target.value)}
+              maxLength={200}
+              aria-label="Plan title"
+              className="h-11 rounded-xl border border-zinc-300 px-3 text-sm font-medium"
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleRename}
+                disabled={busy || !renameDraft.trim()}
+                className="h-9 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] px-4 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                Save name
+              </button>
+              <button
+                type="button"
+                onClick={() => setRenaming(false)}
+                className="h-9 rounded-xl border border-zinc-300 px-4 text-xs font-medium"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <h1 className="text-2xl font-semibold tracking-tight">{current.title}</h1>
+            {plans.length > 1 ? (
+              <label className="flex items-center gap-2 text-xs text-zinc-600">
+                Plan
+                <select
+                  value={current.id}
+                  onChange={(e) => router.push(`/plan?id=${e.target.value}`)}
+                  className="h-9 flex-1 rounded-xl border border-zinc-300 px-2 text-sm"
+                >
+                  {plans.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => router.push(`/review?id=${current.id}`)}
+                className="h-9 rounded-xl border border-zinc-300 px-3 text-xs font-medium"
+              >
+                Edit plan
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRenaming(true);
+                  setRenameDraft(current.title);
+                }}
+                className="h-9 rounded-xl border border-zinc-300 px-3 text-xs font-medium"
+              >
+                Rename
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="h-9 rounded-xl border border-red-200 px-3 text-xs font-medium text-red-700"
+              >
+                Delete
+              </button>
+            </div>
+            {confirmDelete ? (
+              <div className="flex flex-col gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                <p>
+                  Delete &ldquo;{current.title}&rdquo;? This cannot be undone.
+                  Your timetable and other plans are kept.
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDeletePlan}
+                    disabled={deleting}
+                    className="h-9 rounded-xl bg-red-600 px-3 text-xs font-semibold text-white disabled:opacity-50"
+                  >
+                    {deleting ? "Deleting…" : "Yes, delete this plan"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(false)}
+                    className="h-9 rounded-xl border border-zinc-300 px-3 text-xs font-medium"
+                  >
+                    Keep it
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </>
+        )}
       </div>
 
       {/* Overload banner */}
@@ -471,9 +631,16 @@ export default function PlanView() {
           <p className="font-semibold">Needs a date</p>
           <p className="text-xs">
             These deliverables are not scheduled yet:{" "}
-            {needsDate.map((d) => d.name).join(", ")}. Confirm their due dates on
-            the review screen to schedule them.
+            {needsDate.map((d) => d.name).join(", ")}. Open the plan editor
+            to set and confirm their dates, then re-schedule.
           </p>
+          <button
+            type="button"
+            onClick={() => router.push(`/review?id=${current.id}`)}
+            className="mt-2 h-9 rounded-xl border border-zinc-300 px-3 text-xs font-medium"
+          >
+            Edit plan
+          </button>
         </div>
       ) : null}
 

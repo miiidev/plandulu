@@ -107,3 +107,34 @@ export async function updatePlan(
     throw new Error("Could not save the plan.");
   }
 }
+
+/** Update a plan's title and/or document (editing a saved plan, rename). */
+export async function updatePlanRow(
+  supabase: SupabaseClient,
+  id: string,
+  patch: { title?: string; data?: PlanData },
+): Promise<void> {
+  const update: { title?: string; data?: PlanData } = {};
+  if (patch.title !== undefined) {
+    update.title = patch.title.trim().slice(0, 200) || "Untitled assignment";
+  }
+  if (patch.data !== undefined) {
+    update.data = planDataSchema.parse(patch.data);
+  }
+  if (Object.keys(update).length === 0) return;
+  const { error } = await supabase.from("plans").update(update).eq("id", id);
+  if (error) {
+    throw new Error("Could not save the plan.");
+  }
+}
+
+/** Permanently delete one plan (RLS scopes the delete to the owner). */
+export async function deletePlan(
+  supabase: SupabaseClient,
+  id: string,
+): Promise<void> {
+  const { error } = await supabase.from("plans").delete().eq("id", id);
+  if (error) {
+    throw new Error("Could not delete the plan.");
+  }
+}

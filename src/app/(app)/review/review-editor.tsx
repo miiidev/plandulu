@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   aiPlanToPlanData,
   emptyManualPlanData,
@@ -14,7 +14,7 @@ import type { PlanFromAi } from "@/lib/ai/plan";
 import { schedule } from "@/lib/schedule/schedule";
 import type { PlanData, TimetableData } from "@/lib/schedule/types";
 import { createClient } from "@/lib/supabase/client";
-import { createPlan } from "@/lib/storage/planRepo";
+import { createPlan, loadPlan, updatePlanRow } from "@/lib/storage/planRepo";
 import { loadTimetable } from "@/lib/storage/timetableRepo";
 import { isValidYMD } from "@/lib/dates";
 
@@ -38,6 +38,8 @@ interface Loaded {
   title: string;
   data: PlanData;
   manual: boolean;
+  /** When set: editing a SAVED plan (?id=...) — saving updates that row. */
+  editId: string | null;
 }
 
 // Same brief limits as the Start screen and the /api/plan route.
@@ -46,6 +48,8 @@ const MAX_BRIEF = 12_000;
 
 export default function ReviewEditor() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const idParam = searchParams.get("id");
   const [plan, setPlan] = useState<Loaded | null>(null);
   const [loading, setLoading] = useState(true);
   const [issues, setIssues] = useState<string[]>([]);
@@ -58,13 +62,34 @@ export default function ReviewEditor() {
   const [mergeError, setMergeError] = useState<string | null>(null);
   const [mergeNote, setMergeNote] = useState<string | null>(null);
 
-  // Load the pending plan (from Start) or start a blank manual plan.
-  // sessionStorage is an external system, so the read happens after mount
-  // (asynchronously, to keep React's render cascade rules happy).
+  // Load what to edit, in order: a SAVED plan when ?id= is present (gap
+  // fix: unconfirmed deliverables in saved plans were previously stuck —
+  // /review never loaded them), else the pending plan (from Start), else a
+  // blank manual plan. sessionStorage is an external system, so reads
+  // happen after mount (async, to keep React's render cascade rules happy).
   useEffect(() => {
     let cancelled = false;
-    Promise.resolve().then(() => {
+    Promise.resolve().then(async () => {
       if (cancelled) return;
+      if (idParam) {
+        try {
+          const supabase = createClient();
+          const loaded = await loadPlan(supabase, idParam);
+          if (cancelled) return;
+          if (loaded) {
+            setPlan({
+              title: loaded.title,
+              data: loaded.data,
+              manual: false,
+              editId: loaded.id,
+            });
+            setLoading(false);
+            return;
+          }
+        } catch {
+          // A load hiccup falls through to the pending/manual modes.
+        }
+      }
       try {
         const raw = sessionStorage.getItem(PENDING_PLAN_KEY);
         if (raw) {
@@ -76,7 +101,12 @@ export default function ReviewEditor() {
             candidate.data &&
             Array.isArray(candidate.data.steps)
           ) {
-            setPlan({ title: candidate.title, data: candidate.data, manual: false });
+            setPlan({
+              title: candidate.title,
+              data: candidate.data,
+              manual: false,
+              editId: null,
+            });
             setLoading(false);
             return;
           }
@@ -84,13 +114,18 @@ export default function ReviewEditor() {
       } catch {
         // fall through to manual mode
       }
-      setPlan({ title: "My assignment", data: emptyManualPlanData(), manual: true });
+      setPlan({
+        title: "My assignment",
+        data: emptyManualPlanData(),
+        manual: true,
+        editId: null,
+      });
       setLoading(false);
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [idParam]);
 
   if (loading) {
     return <p className="text-sm text-zinc-600">Loading…</p>;
@@ -99,7 +134,7 @@ export default function ReviewEditor() {
     return <p className="text-sm text-zinc-600">Something went wrong.</p>;
   }
 
-  const { data, title } = plan;
+  const { data, title, editId } = plan;
 
   function updateData(patch: Partial<PlanData>) {
     setPlan((p) => (p ? { ...p, data: { ...p.data, ...patch } } : p));
@@ -286,11 +321,18 @@ export default function ReviewEditor() {
         bufferDays: data.settings.bufferDays,
       });
 
-      // Save the plan with its sessions and open the Plan screen.
+      // Save the plan with its sessions and open the Plan screen. When
+      // editing a saved plan (?id=), one update writes title + document to
+      // the SAME row (no schema change); the scheduler keeps done sessions.
       const saved: PlanData = { ...data, steps: result.steps };
-      const id = await createPlan(supabase, title, saved);
-      sessionStorage.removeItem(PENDING_PLAN_KEY);
-      router.push(`/plan?id=${id}`);
+      if (editId) {
+        await updatePlanRow(supabase, editId, { title, data: saved });
+        router.push(`/plan?id=${editId}`);
+      } else {
+        const id = await createPlan(supabase, title, saved);
+        sessionStorage.removeItem(PENDING_PLAN_KEY);
+        router.push(`/plan?id=${id}`);
+      }
     } catch (e) {
       setIssues([
         e instanceof Error ? e.message : "Could not schedule or save the plan.",
@@ -303,9 +345,13 @@ export default function ReviewEditor() {
   return (
     <section className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Review the plan</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {plan.editId ? "Edit the plan" : "Review the plan"}
+        </h1>
         <p className="mt-1 text-sm text-zinc-600">
-          Check the details from the brief, then schedule it.
+          {plan.editId
+            ? "Editing a saved plan — saving re-schedules it (sessions you've done stay done)."
+            : "Check the details from the brief, then schedule it."}
           {plan.manual ? " (You're filling this in yourself.)" : ""}
         </p>
       </div>
@@ -652,7 +698,11 @@ export default function ReviewEditor() {
         disabled={saving}
         className="h-12 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] text-sm font-semibold text-white disabled:opacity-50"
       >
-        {saving ? "Scheduling…" : "Looks good, schedule it"}
+        {saving
+          ? "Saving…"
+          : plan.editId
+            ? "Save & re-schedule"
+            : "Looks good, schedule it"}
       </button>
 
       <div className="flex justify-between text-sm">

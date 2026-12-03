@@ -29,6 +29,21 @@ map, and gotchas.
       pick them up automatically.
 - [x] **F5: Second brief in the same plan** — DONE (code), awaiting owner
       acceptance. Review-level merge as approved.
+- [x] **G: Plan management gaps** — DONE (code), awaiting owner acceptance.
+      Three real holes found in a post-phase-2 review, all fixed:
+      1. **Delete a single plan** (only "Delete my data" existed; the
+         20-plan cap made this urgent) — Delete button with inline confirm
+         on /plan; deleting the last plan shows a friendly empty state
+         with a "Make my plan" CTA.
+      2. **Rename a saved plan** — inline rename on /plan.
+      3. **Unconfirmed (needsDate) deliverables in SAVED plans were stuck**
+         — /review only ever loaded the *pending* plan, so the Plan
+         screen's "confirm dates on the review screen" instruction led
+         nowhere. Fixed: `/review?id=<planId>` loads a saved plan into the
+         editor; saving runs "Save & re-schedule" which updates the SAME
+         row (title + document, no schema change) and re-schedules with
+         done sessions kept. The Plan screen's management row (Edit /
+         Rename / Delete) and the needsDate panel now link there.
 - [x] **F8: Drag-to-draw timetable grid** — DONE (code), awaiting owner
       acceptance.
 - [x] **F9: Reminders (real push)** — DONE (code), awaiting owner
@@ -43,6 +58,28 @@ map, and gotchas.
       auto-merge by name; one document per plan. Not built yet.
 - [ ] F6, F7, F5, F8, F9 — not started. F9 needs a scope decision
       (in-app banner vs real push) before any work.
+
+## Decisions made (Plan management, G)
+
+- `planRepo` gained `updatePlanRow` (title and/or document in one update)
+  and `deletePlan` (RLS scopes the delete to the owner; timetable and
+  other plans untouched). No schema change; pure storage glue → no new
+  unit tests (existing suites unchanged).
+- Review editor loads by priority: `?id=` saved plan → sessionStorage
+  pending plan → blank manual. In edit mode the save button becomes
+  "Save & re-schedule": one `updatePlanRow` writes title + document to
+  the SAME row, the scheduler keeps done sessions (existing re-plan
+  behaviour), and the user lands back on /plan?id=<same id>. The pending
+  sessionStorage plan is untouched in edit mode.
+- Plan screen: header gained Edit plan / Rename / Delete (inline confirm
+  with "your timetable and other plans are kept" copy). The load effect
+  was extracted into a `load` callback so delete can reload without a
+  navigation; deleting the last plan sets an explicit empty state
+  ("No plans yet" + CTA) instead of the old forever-"Loading…" render.
+- The needsDate panel now says "Open the plan editor to set and confirm
+  their dates, then re-schedule" with an Edit plan button.
+- Note: re-scheduling after an edit re-places not-done sessions from the
+  current time — the same semantics as "Re-plan from now", by design.
 
 ## Decisions made (navigation performance, 2026-12-03)
 
