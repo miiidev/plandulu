@@ -31,6 +31,10 @@ map, and gotchas.
       acceptance. Review-level merge as approved.
 - [x] **F8: Drag-to-draw timetable grid** — DONE (code), awaiting owner
       acceptance.
+- [x] **F9: Reminders (real push)** — DONE (code), awaiting owner
+      acceptance. **Owner decision (2026-12-03): scope 1 — real push**;
+      the phase-1 "no service worker" rule is lifted FOR THIS FEATURE
+      ONLY (no caching, no offline). See the owner manual steps below.
 - [ ] **F5: Second brief in the same plan** — OWNER APPROVED the
       Review-level merge design (2026-12-03): "Add another brief" on Review
       re-runs the AI read and merges NEW deliverables/steps into the
@@ -39,6 +43,50 @@ map, and gotchas.
       auto-merge by name; one document per plan. Not built yet.
 - [ ] F6, F7, F5, F8, F9 — not started. F9 needs a scope decision
       (in-app banner vs real push) before any work.
+
+## Decisions made (Phase 2, F9)
+
+- **Scope decision (owner, 2026-12-03): real push reminders.** The
+  phase-1 "no service worker" ban is lifted for this feature only:
+  `public/sw.js` exists ONLY to display push notifications and open the
+  plan on click — no caching, no offline, the PWA rules otherwise
+  unchanged.
+- **No service-role key anywhere.** The only cross-user surface is two
+  SECURITY DEFINER functions in `supabase/schema-push.sql`
+  (`due_soon_sessions`, `remove_push_subscription`), both comparing the
+  caller's secret against `app.cron_secret` (set by the owner via
+  ALTER DATABASE, value = the CRON_SECRET env secret). With the wrong
+  secret they return nothing/error.
+- **Sender runs on Cloudflare.** The adapter has no `scheduled` support,
+  so `worker-cron.js` (wrangler `main`) wraps the OpenNext fetch handler
+  and adds a scheduled handler that calls `/api/push/cron` through the
+  SAME handler (no network hop). `wrangler.jsonc` gains
+  `triggers.crons: ["*/15 * * * *"]`. Verified with
+  `wrangler deploy --dry-run`: **2024 KiB gzip** (limit 3000).
+- **Crypto from scratch** (no `web-push` npm — it needs Node crypto):
+  `src/lib/push/vapid.ts` (RFC 8292 ES256 JWT via WebCrypto) and
+  `src/lib/push/encryption.ts` (RFC 8291 aes128gcm). Verified by a
+  CLIENT-side decrypt round-trip in `tests/pushCrypto.test.ts` — the
+  test decrypts with the browser's keys, proving real interop shape.
+- **One push per session start:** the cron fires at :00/:15/:30/:45 and
+  pushes sessions whose start is in `[now, now+15)` Malaysian time — a
+  session starting at HH:MM is reminded exactly at HH:MM. Missed windows
+  (downtime) do NOT catch up; done sessions never push; the window logic
+  (`isDueSoon`) and payload building (`buildPushes`) are pure and tested.
+- Dead subscriptions (404/410) are removed via the guarded RPC. Payload:
+  title "Time to study: <step>", body "<plan> · 2:00 pm–4:00 pm today",
+  url /plan?id=…, tag "<planId>-<sessionId>". Nothing is logged.
+- **VAPID public key reaches the browser** via the authenticated
+  /api/push/key route — it is a public identifier by spec, not a secret;
+  the private key, VAPID_SUBJECT and CRON_SECRET are server-only secrets
+  on both platforms. `.env.example` documents the four names.
+- Settings gained "Session reminders" (state: unknown/on/off/denied/
+  unsupported; iOS requires home-screen install). Subscribe/unsubscribe
+  flows go through authenticated `/api/push/key` + `/api/push/subscribe`
+  (POST upsert, DELETE) — `push_subscriptions` RLS scopes every row to
+  its owner; the cron route uses no session, only the cron secret.
+- Tests: +19 (window logic, payload building/dedupe, VAPID JWT
+  verification, RFC 8291 client-side decrypt round-trip). 219 total.
 
 ## Decisions made (Phase 2, F8)
 
@@ -557,6 +605,41 @@ map, and gotchas.
   `https://<project-ref>.supabase.co/auth/v1/authorize?provider=google`
   directly in the browser; if that still errors, it is a Supabase config
   issue, not the app.
+
+## How to try F9 (owner) — reminders
+
+One-time setup (do these in order):
+
+1. **Generate VAPID keys** on your machine:
+   `node scripts/generate-vapid-keys.mjs` → prints `VAPID_PUBLIC_KEY` and
+   `VAPID_PRIVATE_KEY`. Keep the values secret.
+2. **Set four secrets on Cloudflare** (Workers → plandulu → Settings →
+   Variables and Secrets), and the same four on Vercel:
+   `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
+   (`mailto:you@example.com`), `CRON_SECRET` (any long random string).
+3. **Run `supabase/schema-push.sql`** in the Supabase SQL editor
+   (creates `push_subscriptions` with RLS + the two guarded
+   SECURITY DEFINER functions).
+4. **Store the cron secret in the database** (SQL editor, same value as
+   the CRON_SECRET secret — never commit it):
+   `ALTER DATABASE postgres SET "app.cron_secret" = '<CRON_SECRET>';`
+5. Redeploy happens automatically on push; the Cron Trigger
+   (`*/15 * * * *`) attaches to the Worker.
+
+Testing on your phone:
+
+1. Make a plan with a session starting in ~15–30 minutes.
+2. Settings → **"Turn on session reminders"** → allow notifications.
+3. Close the app. When the session's start minute arrives (the cron runs
+   every 15 minutes), a push appears: "Time to study: <step>" with the
+   plan and time. Tapping it opens /plan.
+4. Settings → **"Turn off reminders"** → no more pushes; the subscription
+   row is removed.
+
+## How to try F8 (owner)
+
+1. `/timetable` → tap **Grid** (see the feature report for the full
+   walkthrough: drag-create, edge-resize, tap-to-name, Grid/List toggle).
 
 ## How to try Stage 6 (owner)
 

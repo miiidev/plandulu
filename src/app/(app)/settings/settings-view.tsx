@@ -12,6 +12,12 @@ import {
 } from "@/lib/storage/backup";
 import { loadAllPlans } from "@/lib/storage/planRepo";
 import { loadTimetable } from "@/lib/storage/timetableRepo";
+import {
+  disableReminders,
+  enableReminders,
+  remindersState,
+  type ReminderState,
+} from "@/lib/push/client";
 import { createClient } from "@/lib/supabase/client";
 
 const MAX_PLANS = 20;
@@ -38,6 +44,9 @@ export default function SettingsView() {
   // undefined = still checking; true = anonymous trial user (F6).
   const [isAnonymous, setIsAnonymous] = useState<boolean | undefined>(undefined);
   const [linking, setLinking] = useState(false);
+  // F9: reminders. "unknown" until checked after mount.
+  const [reminderState, setReminderState] = useState<ReminderState>("unknown");
+  const [reminderBusy, setReminderBusy] = useState(false);
 
   // Read the "last backup" date and the account kind (async to keep React's
   // render rules happy).
@@ -50,7 +59,38 @@ export default function SettingsView() {
       } = await supabase.auth.getUser();
       setIsAnonymous(user?.is_anonymous ?? false);
     });
+    Promise.resolve().then(async () => {
+      setReminderState(await remindersState());
+    });
   }, []);
+
+  // F9: turn session reminders on/off.
+  async function handleEnableReminders() {
+    setReminderBusy(true);
+    setNotice(null);
+    try {
+      const result = await enableReminders();
+      setReminderState(result.state);
+      setNotice({
+        kind: result.state === "on" ? "ok" : "error",
+        text: result.message,
+      });
+    } finally {
+      setReminderBusy(false);
+    }
+  }
+
+  async function handleDisableReminders() {
+    setReminderBusy(true);
+    setNotice(null);
+    try {
+      const result = await disableReminders();
+      setReminderState(result.state);
+      setNotice({ kind: "ok", text: result.message });
+    } finally {
+      setReminderBusy(false);
+    }
+  }
 
   // F6: keep the trial's data by linking a Google identity — the user id is
   // preserved, so all plans/timetable rows survive (RLS keys off user_id).
@@ -262,6 +302,42 @@ export default function SettingsView() {
           </button>
         </div>
       ) : null}
+
+      {/* Reminders (F9) */}
+      <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-4">
+        <h2 className="text-sm font-semibold">Session reminders</h2>
+        <p className="text-xs text-zinc-600">
+          Get a push notification when a study session is about to start —
+          even when the app is closed. On iPhone this needs the app
+          installed on the home screen.
+        </p>
+        {reminderState === "unknown" ? (
+          <p className="text-xs text-zinc-500">Checking…</p>
+        ) : reminderState === "unsupported" ? (
+          <p className="text-xs text-zinc-500">
+            This browser can&apos;t show push notifications (iPhone: install
+            the app on the home screen first).
+          </p>
+        ) : reminderState === "denied" ? (
+          <p className="text-xs text-zinc-500">
+            Notifications are blocked for this site — enable them in your
+            browser settings.
+          </p>
+        ) : (
+          <button
+            type="button"
+            onClick={reminderState === "on" ? handleDisableReminders : handleEnableReminders}
+            disabled={reminderBusy}
+            className="h-11 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {reminderBusy
+              ? "Working…"
+              : reminderState === "on"
+                ? "Turn off reminders"
+                : "Turn on session reminders"}
+          </button>
+        )}
+      </div>
 
       {/* Backup */}
       <div className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4">
