@@ -330,7 +330,7 @@ export default function PlanView({ initial }: { initial: PlanInitial }) {
 
   if (loadError) {
     return (
-      <div className="mx-auto flex w-full max-w-md flex-col gap-3 px-4 pt-4 md:max-w-2xl lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-3 px-4 pt-4 md:max-w-2xl md:px-6 lg:max-w-none">
         <p
           role="alert"
           className="rounded-[12px] border-2 border-danger-border bg-danger-bg p-3 text-[13px] leading-5 font-medium text-danger-text"
@@ -349,7 +349,7 @@ export default function PlanView({ initial }: { initial: PlanInitial }) {
 
   if (plans === null) {
     return (
-      <p className="mx-auto w-full max-w-md px-4 pt-4 text-[13px] leading-5 text-muted md:max-w-2xl lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+      <p className="mx-auto w-full max-w-md px-4 pt-4 text-[13px] leading-5 text-muted md:max-w-2xl md:px-6 lg:max-w-none">
         Loading…
       </p>
     );
@@ -357,7 +357,7 @@ export default function PlanView({ initial }: { initial: PlanInitial }) {
 
   if (plans.length === 0) {
     return (
-      <div className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pt-4 md:max-w-2xl lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pt-4 md:max-w-2xl md:px-6 lg:max-w-none">
         <h1 className="text-[20px] leading-[24px] font-bold tracking-[-0.02em]">
           No plans yet
         </h1>
@@ -376,7 +376,7 @@ export default function PlanView({ initial }: { initial: PlanInitial }) {
 
   if (empty) {
     return (
-      <div className="mx-auto w-full max-w-md px-4 pt-4 md:max-w-2xl lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+      <div className="mx-auto w-full max-w-md px-4 pt-4 md:max-w-2xl md:px-6 lg:max-w-none">
         <section className="flex flex-col items-center gap-3 rounded-[16px] border-2 border-line bg-surface p-8 text-center">
           <p className="text-[13px] leading-5 font-semibold">No plans yet</p>
           <p className="text-[13px] leading-5 text-muted">
@@ -396,7 +396,7 @@ export default function PlanView({ initial }: { initial: PlanInitial }) {
 
   if (!current || !groups) {
     return (
-      <p className="mx-auto w-full max-w-md px-4 pt-4 text-[13px] leading-5 text-muted md:max-w-2xl lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+      <p className="mx-auto w-full max-w-md px-4 pt-4 text-[13px] leading-5 text-muted md:max-w-2xl md:px-6 lg:max-w-none">
         Loading…
       </p>
     );
@@ -407,7 +407,7 @@ export default function PlanView({ initial }: { initial: PlanInitial }) {
       {/* R4: full-bleed white header strip — plan switcher + management
           actions anchor the screen above the sunlit ivory canvas. */}
       <header className="border-b border-line bg-surface">
-        <div className="mx-auto w-full max-w-2xl px-4 pb-4 pt-4 md:px-6 lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <div className="mx-auto w-full max-w-2xl px-4 pb-4 pt-4 md:px-6 lg:max-w-none">
           <div className="flex items-center justify-between gap-3">
             {renaming ? (
               <input
@@ -491,7 +491,7 @@ export default function PlanView({ initial }: { initial: PlanInitial }) {
         </div>
       </header>
 
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 pb-8 pt-4 md:px-6 lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 pb-8 pt-4 md:px-6 lg:max-w-none">
         {/* 2.5: inline delete confirmation glides open/shut (.pd-collapse). */}
         <div className="pd-collapse" data-open={confirmDelete && !renaming}>
           <div inert={!(confirmDelete && !renaming)}>

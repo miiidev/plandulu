@@ -473,7 +473,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
       {/* F4: full-bleed white header strip with the List | Grid segmented
           toggle on the strip (mobile-first, always tappable). */}
       <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 pb-4 pt-5 sm:flex-row sm:items-center sm:justify-between md:px-6 lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 pb-4 pt-5 sm:flex-row sm:items-center sm:justify-between md:px-6 lg:max-w-none">
           <div>
             <h1 className="text-[20px] leading-[24px] font-bold tracking-[-0.02em] text-deep-navy">
               {isNew ? "Set your timetable" : "Your timetable"}
@@ -495,7 +495,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
         </div>
       </header>
 
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 pb-8 pt-5 md:px-6 lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 pb-8 pt-5 md:px-6 lg:max-w-none">
         {loadError ? (
           <p
             role="alert"
@@ -538,8 +538,10 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
           </p>
         ) : null}
 
-        {/* W-F4: .ics import (dashed card) */}
-        <div className="rounded-[12px] border border-dashed border-secondary bg-surface p-4">
+        {/* W-F4: .ics import + Malaysian public holidays (2-col on lg+) */}
+        <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start">
+          {/* W-F4: .ics import (dashed card) */}
+          <div className="rounded-[16px] border-2 border-dashed border-secondary bg-surface p-4">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-primary-surface text-primary-ink">
               <Upload size={18} strokeWidth={1.75} aria-hidden />
@@ -658,6 +660,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
                 </span>
               ))}
           </div>
+        </div>
         </div>
 
         {skin === "grid" ? (
@@ -1145,8 +1148,10 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
           </>
         )}
 
-        {/* Study window and daily maximum */}
-        <div className="flex flex-col gap-3 rounded-[12px] border p-3">
+        {/* Study hours + Days off / one-off blocks (2-col on lg+) */}
+        <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start">
+          {/* Study window and daily maximum */}
+          <div className="flex flex-col gap-3 rounded-[16px] border-2 border-line bg-surface p-4">
           <h2 className="text-[15px] leading-[20px] font-semibold tracking-[-0.015em]">
             Study hours
           </h2>
@@ -1301,7 +1306,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
         </div>
 
         {/* Days off & one-off busy blocks (F1) */}
-        <div className="flex flex-col gap-3 rounded-[12px] border p-3">
+        <div className="flex flex-col gap-3 rounded-[16px] border-2 border-line bg-surface p-4">
           <h2 className="text-[15px] leading-[20px] font-semibold tracking-[-0.015em]">
             Days off &amp; one-off blocks
           </h2>
@@ -1493,6 +1498,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
             ) : null}
           </div>
         </div>
+        </div>
 
         {/* Save issues */}
         {issues.length > 0 ? (
@@ -1515,35 +1521,37 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
         ) : null}
 
         {/* Actions */}
-        <div className="flex flex-col gap-2">
-          {isNew && savedWithClasses ? (
-            <Link
-              href="/start"
-              className="flex h-11 items-center justify-center btn-pandan text-[13px] leading-5"
+        <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            {isNew && savedWithClasses ? (
+              <Link
+                href="/start"
+                className="flex h-11 items-center justify-center btn-pandan px-5 text-[13px] leading-5 sm:min-w-[220px]"
+              >
+                Next: Paste your first brief →
+              </Link>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => save()}
+              disabled={saving}
+              className="h-11 btn-pandan px-6 text-[13px] leading-5 disabled:opacity-50 sm:min-w-[220px]"
             >
-              Next: Paste your first brief →
-            </Link>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => save()}
-            disabled={saving}
-            className="h-11 btn-pandan text-[13px] leading-5 disabled:opacity-50"
-          >
-            {saveState === "saving"
-              ? "Saving…"
-              : saveState === "saved"
-                ? "Saved ✓"
-                : "Save timetable"}
-          </button>
-          <button
-            type="button"
-            onClick={() => save(skippedTimetable())}
-            disabled={saving}
-            className="h-11 rounded-[8px] border border-line text-[13px] leading-5 font-medium text-foreground disabled:opacity-50"
-          >
-            Skip for now
-          </button>
+              {saveState === "saving"
+                ? "Saving…"
+                : saveState === "saved"
+                  ? "Saved ✓"
+                  : "Save timetable"}
+            </button>
+            <button
+              type="button"
+              onClick={() => save(skippedTimetable())}
+              disabled={saving}
+              className="h-11 btn-outline bg-surface px-5 text-[13px] leading-5 text-deep-navy disabled:opacity-50"
+            >
+              Skip for now
+            </button>
+          </div>
           <p className="text-xs text-muted">
             Skip uses default hours: 3 h on weekdays, 4 h on weekends.
           </p>

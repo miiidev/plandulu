@@ -904,7 +904,7 @@ export default function NowView({
     <section className="flex flex-col">
       {/* R2 / R8: Full-bleed white header strip anchored above the sunlit ivory canvas */}
       <header className="border-b border-line bg-surface">
-        <div className="mx-auto w-full max-w-2xl px-4 pb-4 pt-5 md:px-6 lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <div className="mx-auto w-full max-w-2xl px-4 pb-4 pt-5 md:px-6 lg:max-w-none">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] tabular text-muted">
@@ -996,7 +996,7 @@ export default function NowView({
         </div>
       </header>
 
-      <div className="mx-auto w-full max-w-2xl px-4 pb-8 pt-4 md:px-6 lg:max-w-5xl xl:max-w-6xl">
+      <div className="mx-auto w-full max-w-2xl px-4 pb-8 pt-4 md:px-6 lg:max-w-none">
         {/* F2: Focus Mode — replaces timeline with the dedicated countdown workspace */}
         {focus && focusLoaded && clock ? (
           <div className="flex flex-col gap-4">

@@ -8,6 +8,21 @@ document (section 14); work one stage at a time and stop for the owner's
 in `HANDOVER-PHASE2.md`** â€” features F1â€“F9, working rules, architecture
 map, and gotchas.
 
+## Layout Refinements: Review, Settings, Wide Screens (2026-12-08)
+
+- **Review editor (`review-editor.tsx`)**: restructured — summary strip
+  (deliverables / weight / steps / total hours), labeled field grid for
+  deliverable date/time/weight, sectioned layout, and a skeleton loading
+  state replacing plain "Loading…" text.
+- **Settings (`settings-view.tsx`)**: two independent desktop columns
+  (left: timetable link + preferences; right: reminders, backup & restore,
+  danger zone) with the quick guide as a full-width row.
+- **Wide screens (`now-view.tsx`, `plan-view.tsx`, `timetable-editor.tsx`,
+  `loading.tsx`)**: the `lg:max-w-4xl…2xl:max-w-6xl` ladder simplifies to
+  `lg:max-w-none` full-width columns; timetable gains two-column sections
+  (.ics import + holidays, study hours + days off) and tactile card frames.
+- All presentational; audit (build/tsc/lint/355 tests) green.
+
 ## Sign-in Arrival Choreography + Per-Navigation Settle (2026-12-08)
 
 - **Login (`login-form.tsx`)**: the sign-in page is the app's one

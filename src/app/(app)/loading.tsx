@@ -5,7 +5,7 @@
 export default function Loading() {
   return (
     <section
-      className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 pt-5 md:px-6 xl:max-w-5xl 2xl:max-w-6xl"
+      className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 pt-5 md:px-6 lg:max-w-none"
       aria-busy="true"
       aria-label="Loading"
     >
