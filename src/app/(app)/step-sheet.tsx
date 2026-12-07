@@ -4,6 +4,7 @@ import { Drawer } from "vaul";
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useModalDismiss } from "@/lib/useModalDismiss";
 import { formatHhmm, formatYMD } from "@/lib/dates";
 import { isStepFinished } from "@/lib/schedule/allocate";
 import type { Deliverable, ScheduleStep } from "@/lib/schedule/types";
@@ -76,6 +77,9 @@ export default function StepSheet({
   // predicted from the CURRENT props at toggle time, so initial sheet
   // opens never animate already-done rows and failed writes never pop.
   const [popStepId, setPopStepId] = useState<string | null>(null);
+
+  // 1.6: the back gesture closes the sheet instead of leaving the app.
+  useModalDismiss(open, () => onOpenChange(false));
 
   function handleToggleStep(stepId: string) {
     const step = steps.find((s) => s.id === stepId);

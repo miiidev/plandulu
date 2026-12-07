@@ -764,7 +764,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
                             Subject color
                           </span>
                           <div
-                            className="flex items-center gap-1.5"
+                            className="flex flex-wrap items-center justify-end gap-1.5"
                             role="radiogroup"
                             aria-label={`Subject color for ${c.name}`}
                           >

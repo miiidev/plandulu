@@ -28,6 +28,7 @@ import { formatHhmm, formatYMD } from "@/lib/dates";
 import { computeFlipTransform, type RectLike } from "@/lib/flipOrigin";
 import { formatGapMinutes, type TimelineBlock } from "@/lib/nowView";
 import type { CourseColorKey } from "@/lib/schedule/types";
+import { useModalDismiss } from "@/lib/useModalDismiss";
 
 export interface SelectedGridItem {
   block: TimelineBlock;
@@ -173,6 +174,10 @@ export default function ScheduleItemModal(props: {
     },
     [onClose],
   );
+
+  // 1.6: the back gesture runs the same exit animation as the close button
+  // (a following sheet opened from here stacks its own history entry).
+  useModalDismiss(item !== null, () => requestClose());
 
   // FLIP entry animation: synchronously position card over the clicked tile
   // before first paint, then expand cleanly to center on the next frame.
@@ -500,7 +505,7 @@ export default function ScheduleItemModal(props: {
                 <div inert={!customizeOpen}>
                   <div className="flex flex-col gap-2.5 border-t border-grid px-3.5 py-3.5">
                     <div
-                      className="flex items-center gap-2"
+                      className="flex flex-wrap items-center gap-2"
                       role="radiogroup"
                       aria-label="Subject color"
                     >
@@ -578,7 +583,7 @@ export default function ScheduleItemModal(props: {
                         Calendar color
                       </p>
                       <div
-                        className="mt-2 flex items-center gap-2"
+                        className="mt-2 flex flex-wrap items-center gap-2"
                         role="radiogroup"
                         aria-label="Course calendar color"
                       >

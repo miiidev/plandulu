@@ -34,6 +34,7 @@ import {
 import { loadTimetable } from "@/lib/storage/timetableRepo";
 import { downloadPlanIcs } from "@/lib/calendar/ics";
 import { rubricRows, UNLINKED } from "@/lib/rubricView";
+import { useRevalidateOnForeground } from "@/lib/useRevalidateOnForeground";
 import { toast } from "sonner";
 import StepSheet from "../step-sheet";
 import ProgressBar from "../progress-bar";
@@ -140,6 +141,15 @@ export default function PlanView({ initial }: { initial: PlanInitial }) {
     }
     setTimetable(await timetablePromise);
   }, [idParam]);
+
+  // 1.7: returning to the foreground silently refreshes the open plan —
+  // never while a save (or an optimistic tick/re-plan) is in flight.
+  useRevalidateOnForeground(async () => {
+    if (busy || !current) return;
+    const supabase = createClient();
+    const fresh = await loadPlan(supabase, current.id);
+    if (fresh) setCurrent(fresh);
+  });
 
   const refreshNow = useCallback(() => {
     setNow({ today: todayInMalaysia(), now: nowInMalaysia() });
@@ -544,7 +554,7 @@ export default function PlanView({ initial }: { initial: PlanInitial }) {
                     Calendar color
                   </span>
                   <div
-                    className="flex items-center gap-1.5"
+                    className="flex flex-wrap items-center justify-end gap-1.5"
                     role="radiogroup"
                     aria-label="Course calendar color"
                   >

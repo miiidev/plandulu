@@ -5,6 +5,7 @@ import { Drawer } from "vaul";
 import { busyIssues, type ValidationIssue } from "@/lib/timetableValidation";
 import type { Busy } from "@/lib/schedule/types";
 import { formatHhmm } from "@/lib/dates";
+import { useModalDismiss } from "@/lib/useModalDismiss";
 
 // 1.5: quick one-off busy block sheet on /week — { date, start, end, label }
 // in one step: saves the timetable and re-plans all plans (the parent
@@ -31,6 +32,9 @@ export default function BusyBlockSheet({
   const [end, setEnd] = useState("20:00");
   const [note, setNote] = useState("");
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
+
+  // 1.6: the back gesture closes the sheet instead of leaving the app.
+  useModalDismiss(open, () => onOpenChange(false));
 
   function submit() {
     const errors = busyIssues({ date, start, end, note });

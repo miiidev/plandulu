@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Drawer } from "vaul";
 import { CalendarDays, ClipboardList, LifeBuoy, Palette } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useModalDismiss } from "@/lib/useModalDismiss";
 
 // 3.3: on-demand "How PlanDulu works" guide — a vaul drawer matching the
 // StepSheet styling. Opened from Settings, the Now/Week empty states and
@@ -49,6 +50,9 @@ export default function QuickGuideSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  // 1.6: the back gesture closes the sheet instead of leaving the app.
+  useModalDismiss(open, () => onOpenChange(false));
+
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange}>
       <Drawer.Portal>

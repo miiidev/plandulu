@@ -47,8 +47,9 @@ import {
   type WeekViewData,
 } from "@/lib/weekView";
 import { createClient } from "@/lib/supabase/client";
-import { updatePlan } from "@/lib/storage/planRepo";
-import { saveTimetable } from "@/lib/storage/timetableRepo";
+import { loadAllPlans, updatePlan } from "@/lib/storage/planRepo";
+import { loadTimetable, saveTimetable } from "@/lib/storage/timetableRepo";
+import { useRevalidateOnForeground } from "@/lib/useRevalidateOnForeground";
 import { defaultTimetable } from "@/lib/timetableValidation";
 import { runOptimistic } from "@/lib/storage/optimistic";
 import { downloadPlanIcs } from "@/lib/calendar/ics";
@@ -181,6 +182,21 @@ export default function WeekView({
     null,
   );
   const router = useRouter();
+
+  // 1.7: returning to the foreground silently refetches plans + timetable
+  // (the PWA may have sat in the background while data changed elsewhere);
+  // skipped while a save/re-plan is in flight. Errors are swallowed by the
+  // hook, so a failed fetch just keeps the current view.
+  useRevalidateOnForeground(async () => {
+    if (busy) return;
+    const supabase = createClient();
+    const [freshPlans, freshTimetable] = await Promise.all([
+      loadAllPlans(supabase).catch(() => null),
+      loadTimetable(supabase).catch(() => null),
+    ]);
+    if (freshPlans) setDocs(freshPlans);
+    if (freshTimetable) setTt(freshTimetable);
+  });
 
   useEffect(() => {
     void Promise.resolve().then(() => {

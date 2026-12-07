@@ -40,7 +40,7 @@ import { replanAllPlans, planShortLabel } from "@/lib/schedule/multiPlan";
 import { schedule } from "@/lib/schedule/schedule";
 import { progressByDeliverable } from "@/lib/planView";
 import { busyIssues, defaultTimetable } from "@/lib/timetableValidation";
-import { saveTimetable } from "@/lib/storage/timetableRepo";
+import { loadTimetable, saveTimetable } from "@/lib/storage/timetableRepo";
 import {
   applyPartialProgress,
   buildPushTodayBlock,
@@ -58,6 +58,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { loadUserPrefs } from "@/lib/userPrefs";
 import { markOnboardingInteracted } from "@/lib/onboarding";
+import { useRevalidateOnForeground } from "@/lib/useRevalidateOnForeground";
 import GettingStartedCard from "./getting-started-card";
 import ProgressBar from "./progress-bar";
 import { QuickGuideTrigger } from "./quick-guide-sheet";
@@ -67,7 +68,7 @@ import type {
   PlanData,
   TimetableData,
 } from "@/lib/schedule/types";
-import { updatePlan } from "@/lib/storage/planRepo";
+import { loadAllPlans, updatePlan } from "@/lib/storage/planRepo";
 import { runOptimistic } from "@/lib/storage/optimistic";
 import StepSheet from "./step-sheet";
 
@@ -157,6 +158,21 @@ export default function NowView({
     planId: string;
     deliverableId: string;
   } | null>(null);
+
+  // 1.7: returning to the foreground silently refetches plans + timetable
+  // (the PWA may have sat in the background while data changed elsewhere).
+  // Never while a mutation is in flight, so optimistic state is not
+  // clobbered — the hook also swallows any fetch error.
+  useRevalidateOnForeground(async () => {
+    if (busy) return;
+    const supabase = createClient();
+    const [freshPlans, freshTimetable] = await Promise.all([
+      loadAllPlans(supabase).catch(() => null),
+      loadTimetable(supabase).catch(() => null),
+    ]);
+    if (freshPlans) setDocs(freshPlans);
+    if (freshTimetable) setTimetable(freshTimetable);
+  });
 
   useEffect(() => {
     void Promise.resolve().then(() => {
