@@ -109,6 +109,26 @@
   --course-slate-surface: #edf1f4;
   --course-slate-border: #c5cfd6;
 
+  --course-rose-accent: #a81a5c; /* Rose Pink */
+  --course-rose-bar: #e5488f;
+  --course-rose-surface: #fdecf4;
+  --course-rose-border: #f7b9d2;
+
+  --course-cocoa-accent: #6e4227; /* Warm Cocoa */
+  --course-cocoa-bar: #a9714b;
+  --course-cocoa-surface: #f7efe8;
+  --course-cocoa-border: #dcc0aa;
+
+  --course-olive-accent: #5d6b14; /* Olive */
+  --course-olive-bar: #8ca22b;
+  --course-olive-surface: #f3f6e3;
+  --course-olive-border: #cdd79b;
+
+  --course-violet-accent: #4a32b8; /* Violet */
+  --course-violet-bar: #7b61ff;
+  --course-violet-surface: #eeebfe;
+  --course-violet-border: #c7bcfb;
+
   /* Motion tokens (Linear/Things 3/Amie discipline): GPU-composited
      properties only, routine UI under 260ms, never ease-in. */
   --ease-enter: cubic-bezier(0.22, 1, 0.36, 1); /* entrances, transforms, reveals */

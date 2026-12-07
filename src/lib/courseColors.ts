@@ -9,7 +9,7 @@
 //   TEXT labels (WCAG AA on the light card surfaces).
 // - `surface` / `border` are the tint + hairline.
 // - Next Up (solid Pandan primary) keeps top visual priority; fixed classes
-//   and study sessions share the curated 6-hue palette.
+//   and study sessions share the curated 10-hue palette.
 // - Excludes Amber (#B45309) and Red (#C62828) so earned urgency and
 //   destructive warnings remain unambiguous.
 // - The DB enum keys ("indigo"…"slate") are UNCHANGED so every stored
@@ -24,6 +24,12 @@ export const COURSE_COLOR_KEYS: readonly CourseColorKey[] = [
   "ocean",
   "forest",
   "slate",
+  // Extended palette — appended last so existing auto-assigned colors keep
+  // their keys.
+  "rose",
+  "cocoa",
+  "olive",
+  "violet",
 ] as const;
 
 export interface CourseColorToken {
@@ -91,6 +97,38 @@ export const COURSE_COLORS: Record<CourseColorKey, CourseColorToken> = {
     surface: "var(--course-slate-surface, #EDF1F4)",
     border: "var(--course-slate-border, #C5CFD6)",
   },
+  rose: {
+    key: "rose",
+    label: "Rose",
+    accent: "var(--course-rose-accent, #A81A5C)",
+    bar: "var(--course-rose-bar, #E5488F)",
+    surface: "var(--course-rose-surface, #FDECF4)",
+    border: "var(--course-rose-border, #F7B9D2)",
+  },
+  cocoa: {
+    key: "cocoa",
+    label: "Cocoa",
+    accent: "var(--course-cocoa-accent, #6E4227)",
+    bar: "var(--course-cocoa-bar, #A9714B)",
+    surface: "var(--course-cocoa-surface, #F7EFE8)",
+    border: "var(--course-cocoa-border, #DCC0AA)",
+  },
+  olive: {
+    key: "olive",
+    label: "Olive",
+    accent: "var(--course-olive-accent, #5D6B14)",
+    bar: "var(--course-olive-bar, #8CA22B)",
+    surface: "var(--course-olive-surface, #F3F6E3)",
+    border: "var(--course-olive-border, #CDD79B)",
+  },
+  violet: {
+    key: "violet",
+    label: "Violet",
+    accent: "var(--course-violet-accent, #4A32B8)",
+    bar: "var(--course-violet-bar, #7B61FF)",
+    surface: "var(--course-violet-surface, #EEEBFE)",
+    border: "var(--course-violet-border, #C7BCFB)",
+  },
 };
 
 export function getCourseColor(
@@ -105,7 +143,8 @@ export function getCourseColor(
  * Deterministically assigns a course color to every plan:
  * - Plans with an explicit `data.color` keep their chosen color.
  * - Remaining plans receive the next unused palette color (cycling cleanly
- *   only after all 6 colors are taken), so 2–6 briefs never collide visually.
+ *   only after all palette colors are taken), so briefs never collide
+ *   visually.
  */
 export function assignPlanColors(
   plans: Array<{ id: string; data: Pick<PlanData, "color"> }>,
@@ -139,7 +178,7 @@ export function assignPlanColors(
  * - If ANY class with the same name carries a valid explicit `color`,
  *   that color applies to every slot of that subject.
  * - Otherwise unique subject names are sorted alphabetically and mapped
- *   across `COURSE_COLOR_KEYS` (cycling cleanly after 6 subjects).
+ *   across `COURSE_COLOR_KEYS` (cycling cleanly after the palette is used).
  * - Returns `undefined` when `name` is not present in `classes`.
  */
 export function classColorKeyFor(

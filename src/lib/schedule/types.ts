@@ -26,7 +26,7 @@ export const ymdSchema = z
   .string()
   .refine(isValidYMD, { message: "Invalid date, expected YYYY-MM-DD" });
 
-/** The 6-course palette keys (Pandan leads; DB enum — never rename). */
+/** The course palette keys (Pandan leads; DB enum — never rename). */
 export const COURSE_COLOR_VALUES = [
   "indigo",
   "teal",
@@ -34,6 +34,12 @@ export const COURSE_COLOR_VALUES = [
   "ocean",
   "forest",
   "slate",
+  // Extended palette (appended so existing stored colors/auto-assignment
+  // never shift).
+  "rose",
+  "cocoa",
+  "olive",
+  "violet",
 ] as const;
 
 export const courseColorSchema = z.enum(COURSE_COLOR_VALUES);

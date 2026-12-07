@@ -13,7 +13,7 @@ import {
 } from "@/lib/schedule/types";
 
 describe("courseColors", () => {
-  it("defines 6 keys with distinct accent AND bar tokens", () => {
+  it("defines the 10-key palette with distinct accent AND bar tokens", () => {
     expect(COURSE_COLOR_KEYS).toEqual([
       "indigo",
       "teal",
@@ -21,11 +21,15 @@ describe("courseColors", () => {
       "ocean",
       "forest",
       "slate",
+      "rose",
+      "cocoa",
+      "olive",
+      "violet",
     ]);
     const accents = COURSE_COLOR_KEYS.map((k) => COURSE_COLORS[k].accent);
     const bars = COURSE_COLOR_KEYS.map((k) => COURSE_COLORS[k].bar);
-    expect(new Set(accents).size).toBe(6);
-    expect(new Set(bars).size).toBe(6);
+    expect(new Set(accents).size).toBe(COURSE_COLOR_KEYS.length);
+    expect(new Set(bars).size).toBe(COURSE_COLOR_KEYS.length);
     // None of the course hues collide with earned Amber or destructive Red.
     const all = [...accents, ...bars].map((c) => c.toUpperCase());
     expect(all).not.toContain("#B45309");
@@ -49,6 +53,10 @@ describe("courseColors", () => {
     expect(COURSE_COLORS.ocean.label).toBe("Sky");
     expect(COURSE_COLORS.forest.label).toBe("Leaf");
     expect(COURSE_COLORS.slate.label).toBe("Graphite");
+    expect(COURSE_COLORS.rose.label).toBe("Rose");
+    expect(COURSE_COLORS.cocoa.label).toBe("Cocoa");
+    expect(COURSE_COLORS.olive.label).toBe("Olive");
+    expect(COURSE_COLORS.violet.label).toBe("Violet");
     // The default course is Pandan.
     expect(COURSE_COLORS.indigo.bar).toContain("#0E6B53");
   });
@@ -58,7 +66,7 @@ describe("courseColors", () => {
     expect(getCourseColor("teal")).toEqual(COURSE_COLORS.teal);
   });
 
-  it("auto-assigns distinct colors for up to 6 plans and respects explicit choices", () => {
+  it("auto-assigns distinct colors for up to 10 plans and respects explicit choices", () => {
     const map = assignPlanColors([
       { id: "p1", data: { color: "plum" } },
       { id: "p2", data: {} },
@@ -66,22 +74,27 @@ describe("courseColors", () => {
       { id: "p4", data: { color: "teal" } },
       { id: "p5", data: {} },
       { id: "p6", data: {} },
+      { id: "p7", data: {} },
+      { id: "p8", data: {} },
+      { id: "p9", data: {} },
+      { id: "p10", data: {} },
     ]);
     expect(map.get("p1")).toBe("plum");
     expect(map.get("p4")).toBe("teal");
-    // All 6 plans get distinct palette keys
-    expect(new Set(map.values()).size).toBe(6);
+    // Every plan gets a distinct palette key
+    expect(new Set(map.values()).size).toBe(10);
   });
 
-  it("cycles cleanly when there are more than 6 plans", () => {
-    const plans = Array.from({ length: 8 }, (_, i) => ({
+  it("cycles cleanly after the palette is exhausted", () => {
+    const total = COURSE_COLOR_KEYS.length;
+    const plans = Array.from({ length: total + 2 }, (_, i) => ({
       id: `p${i + 1}`,
       data: {},
     }));
     const map = assignPlanColors(plans);
-    expect(map.size).toBe(8);
-    expect(map.get("p7")).toBe(COURSE_COLOR_KEYS[0]);
-    expect(map.get("p8")).toBe(COURSE_COLOR_KEYS[1]);
+    expect(map.size).toBe(total + 2);
+    expect(map.get(`p${total + 1}`)).toBe(COURSE_COLOR_KEYS[0]);
+    expect(map.get(`p${total + 2}`)).toBe(COURSE_COLOR_KEYS[1]);
   });
 
   it("validates optional PlanData.color cleanly without breaking older plans", () => {
@@ -137,12 +150,15 @@ describe("courseColors", () => {
       expect(classColorKeyFor("Calculus Lecture", withExplicit)).toBe("forest");
     });
 
-    it("cycles cleanly after 6 subjects", () => {
-      const many = Array.from({ length: 8 }, (_, i) => ({ name: `S${i + 1}` }));
-      const keys = many.map((_, i) => classColorKeyFor(`S${i + 1}`, many));
-      expect(keys[6]).toBe(keys[0]);
-      expect(keys[7]).toBe(keys[1]);
-      expect(new Set(keys.slice(0, 6)).size).toBe(6);
+    it("cycles cleanly after the palette is exhausted", () => {
+      const total = COURSE_COLOR_KEYS.length;
+      const many = Array.from({ length: total + 2 }, (_, i) => ({
+        name: `S${String(i + 1).padStart(2, "0")}`,
+      }));
+      const keys = many.map((c) => classColorKeyFor(c.name, many));
+      expect(keys[total]).toBe(keys[0]);
+      expect(keys[total + 1]).toBe(keys[1]);
+      expect(new Set(keys.slice(0, total)).size).toBe(total);
     });
 
     it("returns undefined for a name not present in the class list", () => {
