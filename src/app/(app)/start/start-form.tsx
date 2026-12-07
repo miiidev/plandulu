@@ -3,9 +3,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { aiPlanToPlanData, planTitle, PENDING_PLAN_KEY, type PendingPlan } from "@/lib/ai/toPlanData";
+import { ChevronLeft, FileUp } from "lucide-react";
+import { toast } from "sonner";
+import {
+  aiPlanToPlanData,
+  planTitle,
+  PENDING_PLAN_KEY,
+  type PendingPlan,
+} from "@/lib/ai/toPlanData";
 import type { PlanFromAi } from "@/lib/ai/plan";
-import { extractPdfText, PdfExtractError, MAX_BRIEF_CHARS } from "@/lib/pdf/extract";
+import { loadUserPrefs } from "@/lib/userPrefs";
+import { sampleBriefText } from "@/lib/sampleBrief";
+import { PdfExtractError, MAX_BRIEF_CHARS } from "@/lib/pdf/extract";
+import AiReadingCard from "../ai-reading-card";
 
 /** Today's date (YYYY-MM-DD) in Malaysian time. */
 export function todayInMalaysia(): string {
@@ -43,6 +53,10 @@ export default function StartForm() {
     setPdfNote(null);
     setPdfBusy(true);
     try {
+      // Lazy-load the PDF worker (Stage C): pdfjs is heavy and only
+      // needed the moment a user picks a file, so initial route JS stays
+      // minimal.
+      const { extractPdfText } = await import("@/lib/pdf/extract");
       const { text, truncated } = await extractPdfText(file);
       setBrief(text);
       if (truncated) {
@@ -61,9 +75,13 @@ export default function StartForm() {
     }
   }
 
+  // 2.2: validation shake re-triggers on every failed attempt.
+  const [shakeKey, setShakeKey] = useState(0);
+
   async function makePlan() {
     setError(null);
     if (brief.trim().length < MIN_BRIEF) {
+      setShakeKey((k) => k + 1);
       setError({
         kind: "invalid",
         message: `The brief must be at least ${MIN_BRIEF} characters (currently ${brief.trim().length}).`,
@@ -77,9 +95,12 @@ export default function StartForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ brief: brief.trim(), today }),
       });
-      const body = (await response.json().catch(() => null)) as
-        | { plan?: PlanFromAi; model?: string; error?: string; message?: string }
-        | null;
+      const body = (await response.json().catch(() => null)) as {
+        plan?: PlanFromAi;
+        model?: string;
+        error?: string;
+        message?: string;
+      } | null;
 
       if (response.status === 401) {
         router.replace("/login");
@@ -96,7 +117,10 @@ export default function StartForm() {
       }
 
       if (body?.error === "invalid") {
-        setError({ kind: "invalid", message: body.message ?? "The brief is not valid." });
+        setError({
+          kind: "invalid",
+          message: body.message ?? "The brief is not valid.",
+        });
         return;
       }
 
@@ -112,9 +136,13 @@ export default function StartForm() {
       // Success: convert on the client and hand over to Review.
       const pending: PendingPlan = {
         title: planTitle(body.plan),
-        data: aiPlanToPlanData(body.plan, body.model ?? null),
+        data: aiPlanToPlanData(body.plan, body.model ?? null, {
+          // 2.3: the student's default finish-early buffer.
+          defaultBufferDays: loadUserPrefs().defaultBufferDays,
+        }),
       };
       sessionStorage.setItem(PENDING_PLAN_KEY, JSON.stringify(pending));
+      toast.success("Brief read — check what we found");
       router.push("/review");
     } catch {
       setError({
@@ -128,126 +156,183 @@ export default function StartForm() {
   }
 
   return (
-    <section className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Paste your assignment brief
-        </h1>
-        <p className="mt-1 text-sm text-zinc-600">
-          The AI reads it and lists the deliverables, due dates, rubric and
-          steps. The text is not stored anywhere.
-        </p>
-      </div>
-
-      <label htmlFor="brief" className="text-xs font-semibold text-zinc-700">
-        Assignment brief
-      </label>
-      <textarea
-        id="brief"
-        value={brief}
-        onChange={(e) => setBrief(e.target.value)}
-        rows={12}
-        maxLength={MAX_BRIEF}
-        placeholder="Paste the full brief here — tasks, due dates, marks, word counts, submission instructions…"
-        className="w-full rounded-xl border border-zinc-300 p-3 text-sm"
-      />
-      <div className="flex justify-between text-xs">
-        <span className={tooShort ? "text-amber-700" : "text-zinc-500"}>
-          {tooShort ? `At least ${MIN_BRIEF - length} more characters needed.` : `${MIN_BRIEF}–${MAX_BRIEF} characters.`}
-        </span>
-        <span className="text-zinc-500">
-          {length.toLocaleString()} / {MAX_BRIEF.toLocaleString()}
-        </span>
-      </div>
-
-      {/* F4: upload a PDF — extracted in the browser only, never uploaded. */}
-      <div className="flex flex-wrap items-center gap-3">
-        <label
-          htmlFor="pdf-upload"
-          className={`inline-flex h-11 items-center rounded-xl border border-zinc-300 px-4 text-sm font-medium text-zinc-800 ${
-            pdfBusy || submitting ? "opacity-50" : ""
-          }`}
-        >
-          {pdfBusy ? "Extracting text…" : "or upload a PDF"}
-        </label>
-        <input
-          id="pdf-upload"
-          type="file"
-          accept="application/pdf,.pdf"
-          disabled={pdfBusy || submitting}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) void handlePdf(file);
-          }}
-          className="sr-only"
-        />
-        <p className="text-xs text-zinc-500">
-          The PDF is read on your phone — it is never uploaded.
-        </p>
-      </div>
-
-      {pdfNote ? (
-        <p className="text-xs text-amber-700">{pdfNote}</p>
-      ) : null}
-      {pdfError ? (
-        <p role="alert" className="text-sm text-red-700">
-          {pdfError}
-        </p>
-      ) : null}
-
-      <div className="flex items-center gap-2">
-        <label htmlFor="today" className="text-xs font-semibold text-zinc-700">
-          Today&apos;s date
-        </label>
-        <input
-          id="today"
-          type="date"
-          value={today}
-          onChange={(e) => setToday(e.target.value)}
-          className="h-11 rounded-xl border border-zinc-300 px-3 text-sm"
-        />
-      </div>
-
-      <button
-        type="button"
-        onClick={makePlan}
-        disabled={submitting}
-        className="h-12 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] text-sm font-semibold text-white disabled:opacity-50"
-      >
-        {submitting ? "Reading the brief…" : "Make my plan"}
-      </button>
-
-      {submitting ? (
-        <p className="text-sm text-zinc-600">This can take up to a minute.</p>
-      ) : null}
-
-      {error ? (
-        <div
-          role="alert"
-          className={`flex flex-col gap-2 rounded-xl p-3 text-sm ${
-            error.kind === "limit"
-              ? "bg-amber-50 text-amber-800"
-              : error.kind === "invalid"
-                ? "bg-red-50 text-red-700"
-                : "bg-red-50 text-red-700"
-          }`}
-        >
-          <p>{error.message}</p>
-          {error.kind === "limit" || error.kind === "ai_failed" ? (
-            <Link
-              href="/review"
-              className="font-medium underline"
-            >
-              Fill it in myself →
-            </Link>
-          ) : null}
+    <section className="flex flex-col">
+      {/* R5: mobile/tablet flow header — hidden on desktop D2 (unified header owns it). */}
+      <header className="border-b border-line bg-surface lg:hidden">
+        <div className="mx-auto w-full max-w-md px-4 pb-4 pt-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => router.back()}
+                aria-label="Back"
+                className="-ml-2 flex h-11 w-11 items-center justify-center rounded-[8px] text-deep-navy hover:bg-background"
+              >
+                <ChevronLeft size={20} strokeWidth={2} aria-hidden />
+              </button>
+              <h1 className="text-[20px] leading-[24px] font-bold tracking-[-0.02em] text-deep-navy">
+                New brief
+              </h1>
+            </div>
+            <span className="rounded-full bg-primary-surface px-2.5 py-1 font-mono text-[11px] font-medium tabular text-primary-ink">
+              1 of 2
+            </span>
+          </div>
+          <p className="mt-1 text-[13px] text-muted">
+            Paste the brief your lecturer gave you. The text is not stored
+            anywhere.
+          </p>
         </div>
-      ) : null}
+      </header>
 
-      <Link href="/review" className="text-sm text-teal-700 underline">
-        Fill it in myself
-      </Link>
+      <div className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pb-8 pt-4 md:max-w-2xl lg:max-w-none lg:px-0 lg:pb-0 lg:pt-0">
+        <div className="flex items-center justify-between gap-2">
+          <label
+            htmlFor="brief"
+            className="text-xs font-semibold text-deep-navy"
+          >
+            Assignment brief
+          </label>
+          <span className="font-mono text-[11px] tabular text-muted">
+            {length.toLocaleString()} / {MAX_BRIEF.toLocaleString()}
+          </span>
+        </div>
+        <textarea
+          id="brief"
+          value={brief}
+          onChange={(e) => setBrief(e.target.value)}
+          rows={11}
+          maxLength={MAX_BRIEF}
+          disabled={submitting}
+          placeholder="Paste the full brief here — tasks, due dates, marks, word counts, submission instructions…"
+          className="w-full rounded-[16px] border-2 border-line bg-surface p-3.5 text-[13px] leading-5 leading-relaxed text-deep-navy placeholder:text-faint disabled:opacity-60"
+        />
+        <p
+          className={`text-xs ${tooShort ? "font-medium text-urgent" : "text-muted"}`}
+        >
+          {tooShort
+            ? `At least ${MIN_BRIEF - length} more characters needed.`
+            : `We only extract structure — we never write your assignment (${MIN_BRIEF}–${MAX_BRIEF} chars).`}
+        </p>
+
+        {/* F4 + 3.1: upload a PDF (read locally in the browser, never
+          uploaded) — or fill the textarea with a try-it sample brief. */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+          <label
+            htmlFor="pdf-upload"
+            className={`flex flex-1 cursor-pointer items-center gap-3 rounded-[12px] border border-dashed border-secondary bg-background p-3.5 transition-colors hover:bg-primary-surface/40 ${
+              pdfBusy || submitting ? "pointer-events-none opacity-50" : ""
+            }`}
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-primary-surface text-primary-ink">
+              <FileUp size={18} strokeWidth={1.75} aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13.5px] font-semibold text-deep-navy">
+                {pdfBusy ? "Extracting text…" : "Upload PDF brief instead"}
+              </span>
+              <span className="block text-[11.5px] text-muted">
+                PDF up to 10 MB · read locally in your browser
+              </span>
+            </span>
+            <input
+              id="pdf-upload"
+              type="file"
+              accept="application/pdf,.pdf"
+              disabled={pdfBusy || submitting}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void handlePdf(file);
+              }}
+              className="sr-only"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => {
+              setBrief(sampleBriefText(today));
+              setPdfError(null);
+              setPdfNote(
+                "Sample brief loaded — it's marked as a sample and safe to try.",
+              );
+            }}
+            disabled={submitting || pdfBusy}
+            className="h-11 shrink-0 btn-outline bg-surface px-4 text-[13px] text-primary disabled:opacity-50 sm:self-center"
+          >
+            Try a sample brief
+          </button>
+        </div>
+
+        {pdfNote ? (
+          <p className="text-xs font-medium text-primary-ink">{pdfNote}</p>
+        ) : null}
+        {pdfError ? (
+          <p role="alert" className="text-[13px] leading-5 text-danger">
+            {pdfError}
+          </p>
+        ) : null}
+
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="today"
+            className="text-xs font-semibold text-deep-navy"
+          >
+            Today&apos;s date
+          </label>
+          <input
+            id="today"
+            type="date"
+            value={today}
+            onChange={(e) => setToday(e.target.value)}
+            disabled={submitting}
+            className="h-11 rounded-[8px] border border-line bg-surface px-3 font-mono text-[13px] leading-5 tabular text-deep-navy disabled:opacity-60"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={makePlan}
+          disabled={submitting}
+          aria-busy={submitting}
+          className="h-11 btn-pandan text-[13px] leading-5 disabled:opacity-50"
+        >
+          {submitting ? "Reading your brief…" : "Read my brief"}
+        </button>
+
+        <div className="flex items-center justify-between gap-2 text-xs text-muted">
+          <span>Your brief text is never stored or logged.</span>
+          <Link
+            href="/review"
+            className={`shrink-0 font-semibold text-primary hover:text-deep-navy ${
+              submitting ? "pointer-events-none opacity-50" : ""
+            }`}
+          >
+            Or enter manually ›
+          </Link>
+        </div>
+
+        {submitting ? <AiReadingCard /> : null}
+
+        {error ? (
+          <div
+            key={`error-shake-${shakeKey}`}
+            role="alert"
+            className={`pd-shake flex flex-col gap-2 rounded-[12px] border-2 p-3 text-[13px] leading-5 font-medium ${
+              error.kind === "limit"
+                ? "border-urgent-border bg-urgent-bg text-urgent-text"
+                : "border-danger-border bg-danger-bg text-danger-text"
+            }`}
+          >
+            <p>{error.message}</p>
+            {error.kind === "limit" || error.kind === "ai_failed" ? (
+              <Link href="/review" className="font-medium underline">
+                Fill it in myself →
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }

@@ -34,6 +34,11 @@ export function isStepFinished(step: ScheduleStep): boolean {
   return step.done || (step.sessions.length > 0 && step.sessions.every((s) => s.done));
 }
 
+/** W-F3: the owner of a step; missing = the student ("Me"). */
+export function stepOwner(step: ScheduleStep): string {
+  return (step.owner ?? "").trim() || "Me";
+}
+
 /**
  * Remaining hours of a step: est_hours minus the hours of its done sessions
  * (0 when the step is finished).

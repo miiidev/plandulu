@@ -15,7 +15,7 @@
 // - Re-planning is just calling this again from the current `now`: done
 //   sessions survive, not-done sessions are regenerated.
 
-import { allocateToDays, isStepFinished, needsDateIds } from "./allocate";
+import { allocateToDays, isStepFinished, needsDateIds, stepOwner } from "./allocate";
 import { effectiveTimetable, freeBlocksForDay, type Interval } from "./freeTime";
 import { layoutDay } from "./layout";
 import { durationMinutes, toMinutes } from "./time";
@@ -29,11 +29,19 @@ import type {
 
 /** Sessions of a step that survive scheduling (kept in place). */
 function keptSessionsForStep(step: ScheduleStep, needsDateSet: Set<string>): Session[] {
+  // W-F3: steps owned by teammates are preserved untouched and never
+  // block the student's own free time.
+  if (!isMine(step)) return [];
   if (isStepFinished(step)) return step.sessions; // finished: never moved
   if (step.deliverable_id && needsDateSet.has(step.deliverable_id)) {
     return step.sessions; // unconfirmed deliverable: untouched
   }
   return step.sessions.filter((s) => s.done); // re-plan: keep done sessions
+}
+
+/** W-F3: the owner of a step; missing = the student ("Me"). */
+function isMine(step: ScheduleStep): boolean {
+  return stepOwner(step) === "Me";
 }
 
 /** Continue "{stepId}-{n}" ids after the kept sessions so ids never collide. */
@@ -82,11 +90,27 @@ export function schedule(input: ScheduleInput): ScheduleResult {
       );
     }
   }
+  // W-F1 multi-plan: not-done sessions of OTHER plans block free time and
+  // count toward daily capacity exactly like kept sessions.
+  for (const s of input.reserved ?? []) {
+    const interval: Interval = {
+      start: toMinutes(s.start),
+      end: toMinutes(s.end),
+    };
+    const list = reservedByDate.get(s.date) ?? [];
+    list.push(interval);
+    reservedByDate.set(s.date, list);
+    reservedHoursByDate.set(
+      s.date,
+      (reservedHoursByDate.get(s.date) ?? 0) + durationMinutes(s.start, s.end) / 60,
+    );
+  }
 
-  // Phase 1: allocate hours to days.
+  // Phase 1: allocate hours to days (teammate-owned steps excluded —
+  // W-F3: they don't count against the student's personal hours).
   const allocation = allocateToDays({
     deliverables: input.deliverables,
-    steps: input.steps,
+    steps: input.steps.filter(isMine),
     timetable: input.timetable,
     today: input.today,
     now: input.now,
@@ -122,8 +146,12 @@ export function schedule(input: ScheduleInput): ScheduleResult {
     }
   }
 
-  // Assemble the new steps, in the original order.
+  // Assemble the new steps, in the original order. Teammate-owned steps
+  // are preserved exactly as stored (W-F3).
   const steps = input.steps.map((step): ScheduleStep => {
+    if (!isMine(step)) {
+      return { ...step, unscheduled_hours: 0 };
+    }
     if (isStepFinished(step)) {
       return { ...step, unscheduled_hours: 0 };
     }

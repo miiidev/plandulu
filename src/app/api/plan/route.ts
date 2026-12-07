@@ -79,7 +79,12 @@ export async function POST(request: Request) {
     process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1";
   const model =
     process.env.OPENROUTER_MODEL || "baidu/ernie-5.5-flash-preview:free";
-  const fallbackModel = process.env.OPENROUTER_FALLBACK_MODEL || undefined;
+  // Free fallback used whenever the primary model fails (rate limits,
+  // downtime, unparsable/truncated JSON): a strong general instruct model
+  // on OpenRouter's free tier. Env override keeps it configurable.
+  const fallbackModel =
+    process.env.OPENROUTER_FALLBACK_MODEL ||
+    "meta-llama/llama-3.3-70b-instruct:free";
   const denyTraining = process.env.OPENROUTER_DENY_TRAINING === "true";
 
   if (!apiKey) {

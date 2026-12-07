@@ -1,48 +1,558 @@
 @import "tailwindcss";
 
 /*
- * Visual foundation (phase 2 UI refresh — intentionally light-only).
- * The scaffold's prefers-color-scheme dark flip was removed: every screen
- * styles its own light surfaces (zinc + teal), so a dark body produced a
- * broken half-dark render. Revisit dark mode with a real token pass later.
+ * Visual foundation — PlanDulu "Duolingo Tactile Flat" + **Pandan** palette.
+ *
+ * Design language: Duolingo's tactile flat system — chunky push-down
+ * buttons (2px sides + 4px bottom "lip" that compresses on press), crisp
+ * 2px card frames, flat color blocks, zero shadows and zero gradients —
+ * on the exact Pandan palette (deep Pandan #0E6B53 primary, neutral grey
+ * #F5F6F5 canvas, Slate #DCE2E8 fixed classes, earned Amber urgency).
+ * Nunito carries the friendly rounded headings; Roboto Mono keeps every
+ * time/date tabular.
+ *
+ * Light-only Pandan palette (deep Pandan #0E6B53 primary, neutral grey
+ * #F5F6F5 canvas, Slate #DCE2E8 fallback class tint, earned Amber urgency).
+ * Nunito carries the friendly rounded headings; Roboto Mono keeps every
+ * time/date tabular. Course and subject colors are CSS custom properties
+ * (with a `bar` variant per hue) for consistent theming across views.
+ *
+ * Token -> utility examples:
+ *   --primary         -> bg-primary / text-primary / border-primary
+ *   --primary-lip     -> chunky button bottom lip (btn-pandan)
+ *   --primary-ink     -> text-primary-ink (strong Pandan text on tint)
+ *   --label-on-primary-> labels inside Next Up / Focus cards
+ *   --deep-navy       -> text-deep-navy (Ink; flips light in dark)
+ *   --navy            -> bg-navy (drenched Pandan surfaces: login, PD badge)
+ *   --primary-surface -> bg-primary-surface
+ *   --class           -> bg-class (Slate fixed classes; deep tint in dark)
+ *   --class-time      -> time text inside class blocks
+ *   --stroke          -> border-line (2px Duolingo card/input frames)
+ *   --stroke-lip      -> 4px bottom lip for secondary white buttons
+ *   --track           -> bg-track
+ *   --grid            -> bg-grid
+ *   --surface         -> bg-surface
+ *   --urgent-bg/-border/-text -> earned Amber urgency banners
+ *   --danger-lip      -> chunky delete button lip
  */
 
 :root {
-  --background: #fafafa; /* zinc-50 canvas — white cards pop with shadow-sm */
-  --foreground: #09090b; /* zinc-950 */
+  color-scheme: light;
+  --background: #f5f6f5; /* neutral grey app canvas (NOT cream) */
+  --surface: #ffffff; /* cards, bottom sheets, tab bar */
+  --foreground: #16211d; /* Ink — body text */
+  --deep-navy: #16211d; /* Ink — titles and strongest text */
+  --navy: #0a4a3a; /* deep Pandan drenched surfaces (login showcase, PD badge, dark hovers) */
+
+  --primary: #0e6b53; /* Pandan — main buttons, now-line, focus ring, active tab (6.5:1 on white) */
+  --primary-lip: #084d3b; /* darker Pandan bottom 3D press border */
+  --primary-surface: #e2f1ea; /* Pandan tint — planned sessions, selected items */
+  --primary-ink: #0a4a3a; /* strong Pandan text on Pandan tint */
+  --secondary: #a9d4c1; /* Pandan tint border */
+  --label-on-primary: #bfe3d3; /* Label on Pandan — small text inside Next up / Focus cards */
+
+  --class: #dce2e8; /* Slate — fixed class blocks (can't be moved) */
+  --class-lip: #c1ccd6; /* subtle bottom lip for fixed class blocks */
+  --class-time: #3e4a52; /* time text inside class blocks */
+
+  --muted: #5a6661; /* secondary text, dates and labels (6.0:1 on white) */
+  --faint: #8e9b95; /* inactive icons, grid hour labels */
+  --stroke: #dbe2de; /* crisp 2px Duolingo card/input borders */
+  --stroke-lip: #c4cec8; /* 4px bottom lip for secondary white buttons */
+  --track: #e6ebe8; /* progress bar track, skeletons, done blocks */
+  --grid: #e8ecea; /* calendar grid lines */
+
+  --urgent: #b45309; /* Amber — urgency ONLY */
+  --urgent-bg: #fef6e7; /* urgency banner background */
+  --urgent-border: #f3d29a; /* urgency banner border */
+  --urgent-text: #7a3a06; /* urgency banner text */
+
+  --danger: #c62828; /* Red — delete actions ONLY */
+  --danger-lip: #8e1b1b; /* darker Red bottom press lip */
+  /* Semantic dark-safe danger surfaces (banners, error text, subtle
+     destructive buttons) — flip automatically in dark mode. */
+  --danger-bg: #fef2f2;
+  --danger-border: #f5b8b8;
+  --danger-text: #a61c1c;
+
+  /* Course palette (light) — Pandan leads as the default course; the rest
+     are Duolingo-bright support hues. Excludes Amber (#B45309) and Red
+     (#C62828) so earned urgency stays unambiguous. accent = AA text,
+     bar = vibrant left-bar/dot hex, surface = tint, border = hairline. */
+  --course-indigo-accent: #0a4a3a; /* Pandan (default 1st course) */
+  --course-indigo-bar: #0e6b53;
+  --course-indigo-surface: #e2f1ea;
+  --course-indigo-border: #a9d4c1;
+
+  --course-ocean-accent: #145ea8; /* Duolingo Sky Blue */
+  --course-ocean-bar: #1cb0f6;
+  --course-ocean-surface: #e6f6fe;
+  --course-ocean-border: #9adbfb;
+
+  --course-plum-accent: #6c35a3; /* Duolingo Berry Purple */
+  --course-plum-bar: #9b5de5;
+  --course-plum-surface: #f4ecfd;
+  --course-plum-border: #d4b5f6;
+
+  --course-teal-accent: #0c6b78; /* Lagoon Teal */
+  --course-teal-bar: #16a3b5;
+  --course-teal-surface: #e6f7f9;
+  --course-teal-border: #9edce4;
+
+  --course-forest-accent: #3d7a14; /* Feather Leaf Green */
+  --course-forest-bar: #58cc02;
+  --course-forest-surface: #eefae4;
+  --course-forest-border: #b7e894;
+
+  --course-slate-accent: #3e4a52; /* Cool Graphite */
+  --course-slate-bar: #6b7b86;
+  --course-slate-surface: #edf1f4;
+  --course-slate-border: #c5cfd6;
+
+  /* Motion tokens (Linear/Things 3/Amie discipline): GPU-composited
+     properties only, routine UI under 260ms, never ease-in. */
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1); /* entrances, transforms, reveals */
+  --ease-move: cubic-bezier(0.25, 1, 0.5, 1); /* segmented sliders, directional shifts */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); /* sheets & modals */
+  --dur-press: 120ms;
+  --dur-fast: 160ms;
+  --dur-med: 220ms;
+  --dur-panel: 240ms;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-surface: var(--surface);
+  --color-primary: var(--primary);
+  --color-primary-lip: var(--primary-lip);
+  --color-primary-ink: var(--primary-ink);
+  --color-label-on-primary: var(--label-on-primary);
+  --color-secondary: var(--secondary);
+  --color-deep-navy: var(--deep-navy);
+  --color-navy: var(--navy);
+  --color-primary-surface: var(--primary-surface);
+  --color-class: var(--class);
+  --color-class-lip: var(--class-lip);
+  --color-class-time: var(--class-time);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--stroke);
+  --color-stroke: var(--stroke);
+  --color-stroke-lip: var(--stroke-lip);
+  --color-track: var(--track);
+  --color-grid: var(--grid);
+  --color-urgent: var(--urgent);
+  --color-urgent-bg: var(--urgent-bg);
+  --color-urgent-border: var(--urgent-border);
+  --color-urgent-text: var(--urgent-text);
+  --color-danger: var(--danger);
+  --color-danger-lip: var(--danger-lip);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-border: var(--danger-border);
+  --color-danger-text: var(--danger-text);
+  --font-sans: var(--font-nunito), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-roboto-mono), ui-monospace, "Roboto Mono", monospace;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    "Helvetica Neue",
-    Arial,
-    sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
 }
 
-/* Modern + accessible focus: a teal ring on every interactive element. */
+/* All time data (times, dates, durations, percentages, countdowns) renders
+   in the mono stack with tabular figures. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Headings: friendly rounded Nunito extrabold. */
+h1,
+h2 {
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+
+/* ---------------------------------------------------------------------------
+ * Duolingo tactile push-down buttons (signature interaction):
+ * 2px side borders + 4px bottom "lip"; pressing translates the label down
+ * 2px and compresses the lip to 2px — like a physical key. GPU-composited
+ * transform + filter only; 100ms.
+ * ------------------------------------------------------------------------- */
+
+.btn-pandan,
+.btn-outline,
+.btn-danger,
+.btn-hero {
+  border-radius: 14px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  transition-property: transform, filter, border-bottom-width, background-color;
+  transition-duration: 100ms;
+  transition-timing-function: var(--ease-enter);
+}
+.btn-pandan {
+  background: var(--primary);
+  color: #ffffff;
+  border: 2px solid var(--primary-lip);
+  border-bottom-width: 4px;
+}
+.btn-pandan:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.btn-outline {
+  background: var(--surface);
+  color: var(--deep-navy);
+  border: 2px solid var(--stroke);
+  border-bottom-color: var(--stroke-lip);
+  border-bottom-width: 4px;
+}
+.btn-outline:hover:not(:disabled) {
+  background: var(--background);
+}
+.btn-danger {
+  background: var(--danger);
+  color: #ffffff;
+  border: 2px solid var(--danger-lip);
+  border-bottom-width: 4px;
+}
+.btn-danger:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+/* White tactile key on Pandan surfaces (Next up / Focus card actions). */
+.btn-hero {
+  background: #ffffff;
+  color: var(--primary);
+  border: 2px solid var(--label-on-primary);
+  border-bottom-width: 4px;
+}
+.btn-hero:hover:not(:disabled) {
+  filter: brightness(1.02);
+}
+.btn-pandan:active:not(:disabled),
+.btn-outline:active:not(:disabled),
+.btn-danger:active:not(:disabled),
+.btn-hero:active:not(:disabled) {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+.btn-pandan:disabled,
+.btn-outline:disabled,
+.btn-danger:disabled,
+.btn-hero:disabled {
+  opacity: 0.5;
+}
+
+/* Crisp 1px inset ring for Slate class tiles (theme-aware). */
+.class-ring {
+  box-shadow: inset 0 0 0 1px var(--class-lip);
+}
+
+/* --- Motion utilities --------------------------------------------------- */
+
+/* Smooth collapsible disclosure: grid-template-rows 0fr -> 1fr (the ONE
+   sanctioned non-GPU exception) + opacity. The inner div must exist as
+   the single grid child (overflow: hidden does the clipping). */
+.pd-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--dur-panel) var(--ease-enter),
+    opacity var(--dur-fast) var(--ease-enter);
+}
+.pd-collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.pd-collapse > div {
+  overflow: hidden;
+}
+
+/* One-shot tactile micro-springs (re-applied via React keys/state). */
+
+/* Crisp pop on newly checked circular badges. */
+@keyframes pd-check-pop {
+  0% { transform: scale(0.75); }
+  60% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+.pd-check-pop {
+  animation: pd-check-pop 200ms var(--ease-enter);
+}
+
+/* Subtle validation error shake for inline form errors. */
+@keyframes pd-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+  75% { transform: translateX(-2px); }
+}
+.pd-shake {
+  animation: pd-shake 220ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+/* Directional entrance for week/day stepping (spatial continuity). */
+@keyframes pd-slide-next {
+  from { transform: translateX(10px); opacity: 0.4; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.pd-slide-next {
+  animation: pd-slide-next 180ms var(--ease-enter);
+}
+@keyframes pd-slide-prev {
+  from { transform: translateX(-10px); opacity: 0.4; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.pd-slide-prev {
+  animation: pd-slide-prev 180ms var(--ease-enter);
+}
+
+/* Reduced motion: replace spatial movement with instant state changes or
+   restrained 100ms opacity fades. User-triggered color/check feedback
+   (transitions on background-color etc.) is intentionally kept — no
+   global transition kill switch. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-panel: 1ms;
+  }
+  .pd-check-pop,
+  .pd-shake {
+    animation: none;
+  }
+  .pd-slide-next,
+  .pd-slide-prev {
+    animation: pd-fade 100ms linear;
+  }
+}
+@keyframes pd-fade {
+  from { opacity: 0.4; }
+  to { opacity: 1; }
+}
+
+/* Settings "Animations" toggle (off): suppress the big motion — one-shot
+   pops/shakes/slides, the disclosure glide, the sign-in loop and
+   pulse/spinners — while keeping instant color/check feedback. The
+   progress-bar fill transition is also dropped so bars just appear. */
+[data-animations="off"] .pd-check-pop,
+[data-animations="off"] .pd-shake,
+[data-animations="off"] .pd-slide-next,
+[data-animations="off"] .pd-slide-prev,
+[data-animations="off"] .signin-anim,
+[data-animations="off"] .animate-pulse,
+[data-animations="off"] .animate-spin {
+  animation: none;
+}
+[data-animations="off"] .pd-collapse {
+  transition-duration: 1ms;
+}
+[data-animations="off"] .pd-bar-fill {
+  transition-duration: 1ms;
+}
+
+/* Sonner toasts: strictly flat — surface + 2px frame, no drop shadow. */
+[data-sonner-toast] {
+  font-family: var(--font-sans) !important;
+  border-radius: 14px !important;
+  border: 2px solid var(--stroke) !important;
+  background: var(--surface) !important;
+  color: var(--deep-navy) !important;
+  box-shadow: none !important;
+}
+
+/* Sign-in canvas loop (W-6, DESIGN.md): one 7.2s cycle, four beats — the
+   empty week holds, the brief chip lands, sessions stagger in, the first
+   session ticks, everything fades and loops. Base styles ARE the static
+   final state; the keyframes only drive choreography, so
+   prefers-reduced-motion can drop the animation and keep the design. */
+.signin-anim {
+  animation-duration: 7.2s;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+.signin-brief {
+  animation-name: signin-brief;
+  animation-delay: 0s;
+}
+.signin-session {
+  animation-name: signin-session;
+}
+.signin-tick {
+  animation-name: signin-tick;
+}
+.signin-check {
+  animation-name: signin-check;
+  /* Natural state hidden: reduced-motion keeps the un-ticked look. */
+  opacity: 0;
+}
+@keyframes signin-brief {
+  0%, 72% { opacity: 1; transform: translateY(0); }
+  78%, 88% { opacity: 0; transform: translateY(-6px); }
+  94%, 100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes signin-session {
+  0%, 72% { opacity: 1; transform: scale(1); }
+  78%, 90% { opacity: 0; transform: scale(0.94); }
+  96%, 100% { opacity: 1; transform: scale(1); }
+}
+/* The session that ticks off gently in-cycle and resets cleanly. */
+@keyframes signin-tick {
+  0%, 35% { opacity: 1; transform: scale(1); }
+  42%, 72% { opacity: 0.65; transform: scale(1); }
+  78%, 90% { opacity: 0; transform: scale(0.94); }
+  96%, 100% { opacity: 1; transform: scale(1); }
+}
+@keyframes signin-check {
+  0%, 38% { opacity: 0; transform: scale(0.4); }
+  44%, 72% { opacity: 1; transform: scale(1); }
+  78%, 100% { opacity: 0; transform: scale(0.4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signin-anim {
+    animation: none;
+  }
+  /* The AI-reading card's spinner + active-dot go static too. */
+  .animate-spin,
+  .animate-pulse {
+    animation: none;
+  }
+}
+
+/* FullCalendar theme (timetable Grid skin): Pandan tactile flat — clean
+   2-hour hairlines, zero outer double border, Roboto Mono day & time
+   labels, crisp 10px Slate class cards with bold title top & compact
+   mono time pinned bottom, 1px theme-aware inner hairline, Pandan drag
+   highlight. */
+.plandulu-fc .fc {
+  --fc-border-color: var(--grid);
+  --fc-page-bg-color: transparent;
+  --fc-today-bg-color: transparent;
+  --fc-event-bg-color: var(--class);
+  --fc-event-border-color: transparent;
+  --fc-event-text-color: var(--deep-navy);
+  --fc-neutral-bg-color: transparent;
+  --fc-highlight-color: rgba(14, 107, 83, 0.16);
+  font-size: 12px;
+}
+.plandulu-fc .fc-theme-standard .fc-scrollgrid,
+.plandulu-fc .fc-theme-standard th,
+.plandulu-fc .fc-theme-standard td {
+  border-color: var(--grid);
+}
+/* Remove FullCalendar's redundant outer box border (our rounded card owns it). */
+.plandulu-fc .fc-theme-standard .fc-scrollgrid {
+  border: 0;
+}
+.plandulu-fc .fc-col-header-cell {
+  border-top: 0 !important;
+  border-bottom: 1px solid var(--stroke) !important;
+  background: var(--surface);
+}
+.plandulu-fc .fc-col-header-cell-cushion {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  font-weight: 500;
+  padding: 11px 2px;
+}
+/* Compact 30-min slots (~40px/hour) so the whole 8 AM – 10 PM week fits in view. */
+.plandulu-fc .fc-timegrid-slot {
+  height: 1.65em;
+}
+/* Hide dotted minor half-hour lines so only crisp major hairlines show. */
+.plandulu-fc .fc-timegrid-slot-minor {
+  border-top-style: none !important;
+}
+/* Hide odd-hour lines to keep the airy 2-hour grid rhythm. */
+.plandulu-fc .fc-timegrid-slot-lane[data-time="09:00:00"],
+.plandulu-fc .fc-timegrid-slot-lane[data-time="11:00:00"],
+.plandulu-fc .fc-timegrid-slot-lane[data-time="13:00:00"],
+.plandulu-fc .fc-timegrid-slot-lane[data-time="15:00:00"],
+.plandulu-fc .fc-timegrid-slot-lane[data-time="17:00:00"],
+.plandulu-fc .fc-timegrid-slot-lane[data-time="19:00:00"],
+.plandulu-fc .fc-timegrid-slot-lane[data-time="21:00:00"] {
+  border-top-color: transparent !important;
+}
+.plandulu-fc .fc-timegrid-slot-label,
+.plandulu-fc .fc-timegrid-axis {
+  color: var(--faint);
+  font-size: 9.5px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  border-left: 0 !important;
+  border-top-color: transparent !important;
+  padding-right: 6px;
+}
+.plandulu-fc .fc-timegrid-axis-frame {
+  justify-content: flex-end;
+}
+.plandulu-fc .fc-timegrid-slot-label-cushion {
+  padding: 0 2px;
+  white-space: nowrap;
+}
+/* ProReg-style breathing gap around every class block: insetting the inner
+   event card by 3px top/bottom & 4px left/right creates a crisp 6px clear
+   channel between back-to-back subjects while drag/resize snapping stays exact. */
+.plandulu-fc .fc-timegrid-event-harness {
+  margin: 0 !important;
+}
+.plandulu-fc .fc-timegrid-event-harness > .fc-timegrid-event {
+  inset: 3px 4px !important;
+  height: auto !important;
+}
+.plandulu-fc .fc-timegrid-event {
+  border-radius: 10px;
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: none !important;
+  overflow: hidden;
+}
+.plandulu-fc .fc-timegrid-event .fc-event-main {
+  padding: 0;
+  height: 100%;
+}
+.plandulu-fc .fc-highlight {
+  background: rgba(14, 107, 83, 0.16);
+  border-radius: 8px;
+}
+.plandulu-fc .fc-daygrid-day.fc-day-today,
+.plandulu-fc .fc-timegrid-col.fc-day-today {
+  background: transparent;
+}
+/* Tighter gutter on narrow 390px screens so all 7 day columns stay legible. */
+@media (max-width: 639px) {
+  .plandulu-fc .fc-timegrid-axis,
+  .plandulu-fc .fc-timegrid-slot-label {
+    width: 34px !important;
+    font-size: 8.5px;
+    padding-right: 3px;
+  }
+  .plandulu-fc .fc-col-header-cell-cushion {
+    font-size: 9.5px;
+    padding: 9px 1px;
+  }
+  .plandulu-fc .fc-timegrid-slot {
+    height: 1.55em;
+  }
+}
+
+/* Modern + accessible focus: a Pandan ring on every interactive element. */
 :where(a, button, input, select, textarea, summary):focus-visible {
-  outline: 2px solid #0f766e; /* teal-700 */
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
   border-radius: 0.5rem;
 }
 
 ::selection {
-  background-color: #99f6e4; /* teal-200 */
+  background-color: #a9d4c1; /* Pandan tint wash */
 }

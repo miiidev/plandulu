@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   addDayOff,
+  addMinutesToHhmm,
   busyIssues,
   classIssues,
   copyClassesToDays,
   dayOffIssues,
   defaultTimetable,
+  duplicateClassToDays,
+  durationMinutes,
+  pasteClassAtSlot,
   skippedTimetable,
   sortBusy,
   timesOverlap,
@@ -245,5 +249,69 @@ describe("copyClassesToDays", () => {
     expect(copies[0].name).toBe("Lab");
     expect(copies[0].start).toBe("14:00");
     expect(copies[0].end).toBe("16:00");
+  });
+});
+
+describe("duplicateClassToDays", () => {
+  it("duplicates a single class non-destructively and skips conflicting days", () => {
+    const existing = [
+      cls("a", 0, "09:00", "11:00", "CMSK 1715"),
+      cls("b", 2, "10:00", "12:00", "BEN 3223"), // overlaps Wed 09:00-11:00
+    ];
+    let n = 0;
+    const res = duplicateClassToDays(
+      existing[0],
+      [1, 2, 4],
+      existing,
+      () => `dup-${++n}`,
+    );
+    expect(res.added.map((c) => c.day)).toEqual([1, 4]);
+    expect(res.added[0]).toEqual({
+      id: "dup-1",
+      day: 1,
+      start: "09:00",
+      end: "11:00",
+      name: "CMSK 1715",
+    });
+    expect(res.skipped).toHaveLength(1);
+    expect(res.skipped[0].day).toBe(2);
+    expect(res.skipped[0].reason).toContain("BEN 3223");
+  });
+});
+
+describe("pasteClassAtSlot", () => {
+  it("preserves source duration when pasting at a new day and start time", () => {
+    expect(durationMinutes("09:00", "10:30")).toBe(90);
+    expect(addMinutesToHhmm("14:00", 90)).toBe("15:30");
+
+    const source = cls("a", 0, "09:00", "10:30", "CMSK 1715");
+    const res = pasteClassAtSlot(source, { day: 3, start: "14:00" }, [source], () => "p1");
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.created).toEqual({
+        id: "p1",
+        day: 3,
+        start: "14:00",
+        end: "15:30",
+        name: "CMSK 1715",
+      });
+    }
+  });
+
+  it("rejects pasting onto an overlapping slot and supports explicit end time", () => {
+    const existing = [cls("a", 0, "09:00", "11:00", "CMSK 1715")];
+    const conflict = pasteClassAtSlot(existing[0], { day: 0, start: "10:00" }, existing);
+    expect(conflict.ok).toBe(false);
+
+    const custom = pasteClassAtSlot(
+      existing[0],
+      { day: 1, start: "14:00", end: "15:00" },
+      existing,
+      () => "p2",
+    );
+    expect(custom.ok).toBe(true);
+    if (custom.ok) {
+      expect(custom.created.end).toBe("15:00");
+    }
   });
 });

@@ -204,7 +204,7 @@ export default function SchedulerLab() {
             key={name}
             type="button"
             onClick={() => loadPreset(name)}
-            className="h-10 rounded-xl border border-zinc-300 px-3 text-xs font-medium"
+            className="h-10 rounded-[8px] border border-line px-3 text-xs font-medium"
           >
             {name}
           </button>
@@ -216,24 +216,31 @@ export default function SchedulerLab() {
         onChange={(e) => setText(e.target.value)}
         rows={16}
         spellCheck={false}
-        className="w-full rounded-xl border border-zinc-300 p-3 font-mono text-xs"
+        className="w-full rounded-[16px] border-2 border-line p-3 font-mono text-xs"
       />
 
       <button
         type="button"
         onClick={run}
-        className="h-11 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] px-4 text-sm font-semibold text-white"
+        className="h-11 btn-pandan px-4 text-[13px] leading-5"
       >
         Run scheduler
       </button>
 
-      {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
-      {note ? <p className="text-sm text-teal-700">{note}</p> : null}
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-[12px] border-2 border-danger-border bg-danger-bg p-3 text-[13px] leading-5 font-medium text-danger-text"
+        >
+          {error}
+        </p>
+      ) : null}
+      {note ? <p className="text-[13px] leading-5 text-primary">{note}</p> : null}
 
       {result ? (
         <section className="flex flex-col gap-4">
           {result.overload.length > 0 ? (
-            <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+            <div className="rounded-[12px] bg-[var(--urgent-bg)] p-3 text-[13px] leading-5 text-[var(--urgent-text)]">
               {result.overload.map((o) => (
                 <p key={o.deliverableId}>
                   About {o.hoursShort} hours do not fit before {o.deliverableId} is due.
@@ -243,23 +250,23 @@ export default function SchedulerLab() {
           ) : null}
 
           {result.needsDate.length > 0 ? (
-            <p className="text-sm text-zinc-600">
+            <p className="text-[13px] leading-5 text-muted">
               Needs a date: {result.needsDate.join(", ")}
             </p>
           ) : null}
 
-          <div className="flex flex-col divide-y divide-zinc-200">
+          <div className="flex flex-col divide-y divide-line">
             {flatSessions.map((s) => (
               <div key={`${s.stepId}/${s.id}`} className="flex items-center justify-between gap-3 py-2">
-                <div className="text-sm">
+                <div className="text-[13px] leading-5">
                   <span className="font-medium">{formatYMD(s.date)} {formatHhmm(s.start)}–{formatHhmm(s.end)}</span>{" "}
-                  <span className="text-zinc-600">— {s.stepTitle} {s.done ? "(done)" : ""}</span>
+                  <span className="text-muted">— {s.stepTitle} {s.done ? "(done)" : ""}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => move(s.stepId, s)}
                   disabled={s.done}
-                  className="h-9 rounded-xl border border-zinc-300 px-3 text-xs font-medium disabled:opacity-40"
+                  className="h-9 rounded-[8px] border border-line px-3 text-xs font-medium disabled:opacity-40"
                 >
                   Move
                 </button>
@@ -268,7 +275,7 @@ export default function SchedulerLab() {
           </div>
 
           {result.steps.some((s) => s.unscheduled_hours > 0) ? (
-            <div className="text-sm text-zinc-600">
+            <div className="text-[13px] leading-5 text-muted">
               {result.steps
                 .filter((s) => s.unscheduled_hours > 0)
                 .map((s) => (

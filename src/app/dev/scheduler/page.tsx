@@ -10,7 +10,7 @@ export default function DevSchedulerPage() {
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-8">
       <h1 className="text-xl font-semibold tracking-tight">Scheduler lab</h1>
-      <p className="mt-1 mb-6 text-sm text-zinc-600">
+      <p className="mt-1 mb-6 text-[13px] leading-5 text-muted">
         Edit the JSON input (or load a preset), run the scheduler, and move
         sessions. Development only.
       </p>

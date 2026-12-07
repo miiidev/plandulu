@@ -5,15 +5,15 @@
 export default function Loading() {
   return (
     <section
-      className="flex flex-col gap-4"
+      className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 pt-5 md:px-6 xl:max-w-5xl 2xl:max-w-6xl"
       aria-busy="true"
       aria-label="Loading"
     >
-      <div className="h-8 w-2/3 animate-pulse rounded-xl bg-zinc-200" />
-      <div className="h-4 w-1/3 animate-pulse rounded-lg bg-zinc-200" />
-      <div className="h-36 w-full animate-pulse rounded-2xl bg-zinc-200" />
-      <div className="h-24 w-full animate-pulse rounded-2xl bg-zinc-200" />
-      <div className="h-12 w-full animate-pulse rounded-xl bg-zinc-200" />
+      <div className="h-8 w-2/3 animate-pulse rounded-[8px] bg-track border border-line" />
+      <div className="h-4 w-1/3 animate-pulse rounded-[8px] bg-track border border-line" />
+      <div className="h-36 w-full animate-pulse rounded-[12px] bg-track border border-line" />
+      <div className="h-24 w-full animate-pulse rounded-[12px] bg-track border border-line" />
+      <div className="h-12 w-full animate-pulse rounded-[8px] bg-track border border-line" />
     </section>
   );
 }

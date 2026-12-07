@@ -4,8 +4,8 @@
   "description": "Turn your assignment brief into a study plan that fits your real free time.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#0f766e",
+  "background_color": "#F5F6F5",
+  "theme_color": "#0E6B53",
   "icons": [
     {
       "src": "/icon-192.png",

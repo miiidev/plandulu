@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import LoginForm from "./login-form";
 
-// Login screen. The form is a client component wrapped in Suspense because
-// it reads search params (see Next.js missing-suspense-with-csr-bailout).
+// Login screen (W-6 / D3). Mobile: the drenched deep-navy canvas with the
+// ghost week + white sheet. Desktop (D3): 50/50 split — drenched left with
+// the ghost week showcase, white auth panel right.
 export default function LoginPage() {
   return (
-    <div className="flex min-h-dvh flex-col justify-center px-6 py-12">
+    <div className="min-h-dvh bg-navy">
       <Suspense fallback={null}>
         <LoginForm />
       </Suspense>

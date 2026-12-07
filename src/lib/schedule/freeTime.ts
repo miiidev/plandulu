@@ -36,7 +36,7 @@ export interface EffectiveTimetable {
   /** Mandatory break between sessions in a day (F7); 0 = off. */
   breakMinutes: number;
   /** Where the user prefers sessions (F7); null = chronological. */
-  preferredTime: "morning" | "evening" | null;
+  preferredTime: "morning" | "afternoon" | "evening" | null;
 }
 
 const DEFAULT_WINDOW = { start: "08:00", end: "22:00" };
@@ -155,10 +155,18 @@ export function freeBlocksForDay(
   // Keep only blocks of at least 45 minutes.
   const usable = blocks.filter((b) => b.end - b.start >= 45);
 
-  // F7: preferred time of day. Blocks come out in chronological order, which
-  // already places sessions morning-first. Evening preference reverses the
-  // order so the latest blocks are filled first.
-  return et.preferredTime === "evening" ? usable.reverse() : usable;
+  // F7: preferred time of day. Blocks come out in chronological order,
+  // which already places sessions morning-first. Evening preference
+  // reverses the order so the latest blocks are filled first. Afternoon
+  // preference lifts blocks starting from 12:00 to the front (earliest
+  // afternoon first) so midday gaps fill before mornings.
+  if (et.preferredTime === "evening") return usable.reverse();
+  if (et.preferredTime === "afternoon") {
+    const afternoon = usable.filter((b) => b.start >= 12 * 60);
+    const rest = usable.filter((b) => b.start < 12 * 60);
+    return [...afternoon, ...rest];
+  }
+  return usable;
 }
 
 /** Total free minutes across blocks. */

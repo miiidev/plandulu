@@ -26,6 +26,19 @@ export const ymdSchema = z
   .string()
   .refine(isValidYMD, { message: "Invalid date, expected YYYY-MM-DD" });
 
+/** The 6-course palette keys (Pandan leads; DB enum — never rename). */
+export const COURSE_COLOR_VALUES = [
+  "indigo",
+  "teal",
+  "plum",
+  "ocean",
+  "forest",
+  "slate",
+] as const;
+
+export const courseColorSchema = z.enum(COURSE_COLOR_VALUES);
+export type CourseColorKey = z.infer<typeof courseColorSchema>;
+
 // ---------------------------------------------------------------------------
 // Timetable (full shape; stored as jsonb in the timetables table)
 // ---------------------------------------------------------------------------
@@ -37,6 +50,8 @@ export const classSchema = z.object({
   start: hhmmSchema,
   end: hhmmSchema,
   name: z.string().min(1).max(100),
+  /** Optional subject color override (shared across classes with the same name). */
+  color: courseColorSchema.optional(),
 });
 
 export const busySchema = z.object({
@@ -56,7 +71,7 @@ export const breakMinutesSchema = z
   .default(0);
 
 export const preferredTimeSchema = z
-  .enum(["morning", "evening"])
+  .enum(["morning", "afternoon", "evening"])
   .nullable()
   .default(null);
 
@@ -119,6 +134,8 @@ export interface ScheduleStep {
   done: boolean;
   sessions: Session[];
   unscheduled_hours: number;
+  /** W-F3 group assignments: who owns this step; missing = "Me". */
+  owner?: string;
 }
 
 export interface ScheduleInput {
@@ -128,6 +145,12 @@ export interface ScheduleInput {
   today: YMD;
   /** Current time (assumed to be on `today`). Never read inside; tests are deterministic. */
   now: Hhmm;
+  /**
+   * External reserved sessions (W-F1 multi-plan): not-done sessions of
+   * OTHER plans. They block free time and count toward daily capacity
+   * exactly like this plan's kept sessions. Never returned or modified.
+   */
+  reserved?: Session[];
   /** Deliverable's last working day = due date - bufferDays (default 1). */
   bufferDays?: number;
 }
@@ -190,6 +213,9 @@ export const planStepSchema = z.object({
   done: z.boolean(),
   sessions: z.array(sessionSchema),
   unscheduled_hours: z.number().min(0),
+  // W-F3 group assignments: who owns this step. Optional so every old
+  // row and backup stays valid; missing = "Me" (see allocate.stepOwner).
+  owner: z.string().max(40).optional(),
 });
 
 export const planDataSchema = z.object({
@@ -206,6 +232,13 @@ export const planDataSchema = z.object({
   warnings: z.array(z.string()),
   steps: z.array(planStepSchema),
   settings: z.object({ bufferDays: z.number().int().min(0).max(7) }),
+  // Optional per-plan course accent color for multi-plan calendars.
+  // Missing on old rows / backups -> auto-assigned by assignPlanColors().
+  color: courseColorSchema.optional(),
+  // Optional short course nickname ("FYP", "Stats") shown on calendar
+  // blocks and filter pills. Missing on old rows / backups falls back to
+  // courseTagOf(title). Optional so every existing row stays valid.
+  shortLabel: z.string().trim().min(1).max(16).optional(),
 });
 
 export type Deliverable = z.infer<typeof deliverableSchema>;

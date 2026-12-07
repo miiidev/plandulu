@@ -3,16 +3,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { formatHhmm, formatYMD } from "@/lib/dates";
-import { moveSession } from "@/lib/schedule/move";
+import { Check, Copy } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { formatYMD } from "@/lib/dates";
+import {
+  COURSE_COLOR_KEYS,
+  COURSE_COLORS,
+  getCourseColor,
+} from "@/lib/courseColors";
+import { isStepFinished } from "@/lib/schedule/allocate";
+import { ownershipHours, whatsappSummary } from "@/lib/whatsappSummary";
+import { planShortLabel } from "@/lib/schedule/multiPlan";
 import { schedule } from "@/lib/schedule/schedule";
-import type { PlanData, Session, TimetableData, YMD } from "@/lib/schedule/types";
+import type { PlanData, TimetableData, YMD } from "@/lib/schedule/types";
 import {
   groupSessions,
   needsDateDeliverables,
   overloadFromSteps,
   progressByDeliverable,
-  type SessionRow,
 } from "@/lib/planView";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -26,11 +34,14 @@ import {
 import { loadTimetable } from "@/lib/storage/timetableRepo";
 import { downloadPlanIcs } from "@/lib/calendar/ics";
 import { rubricRows, UNLINKED } from "@/lib/rubricView";
+import { toast } from "sonner";
+import StepSheet from "../step-sheet";
+import ProgressBar from "../progress-bar";
 
 function todayInMalaysia(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur" }).format(
-    new Date(),
-  );
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kuala_Lumpur",
+  }).format(new Date());
 }
 
 function nowInMalaysia(): string {
@@ -48,41 +59,61 @@ interface Current {
   data: PlanData;
 }
 
-export default function PlanView() {
+export interface PlanInitial {
+  plans: PlanSummary[];
+  current: Current | null;
+  timetable: TimetableData | null;
+  empty: boolean;
+  loadError: string | null;
+}
+
+export default function PlanView({ initial }: { initial: PlanInitial }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const idParam = searchParams.get("id");
 
-  const [plans, setPlans] = useState<PlanSummary[] | null>(null);
-  const [current, setCurrent] = useState<Current | null>(null);
-  const [timetable, setTimetable] = useState<TimetableData | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // Initial data arrives from the SERVER page (no client waterfall).
+  const [plans, setPlans] = useState<PlanSummary[] | null>(initial.plans);
+  const [current, setCurrent] = useState<Current | null>(initial.current);
+  const [timetable, setTimetable] = useState<TimetableData | null>(
+    initial.timetable,
+  );
+  const [loadError, setLoadError] = useState<string | null>(initial.loadError);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [now, setNow] = useState<{ today: YMD; now: string } | null>(null);
   const snapshotRef = useRef<PlanData | null>(null);
   // Plan management (gap fixes): rename / edit / delete + empty state.
-  const [empty, setEmpty] = useState(false);
+  const [empty, setEmpty] = useState(initial.empty);
   const [renaming, setRenaming] = useState(false);
   const [renameDraft, setRenameDraft] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // R9 step sheet: opened by tapping a deliverable row.
+  const [sheetDeliverableId, setSheetDeliverableId] = useState<string | null>(
+    null,
+  );
 
-  // Load the plan list, the selected plan (or the most recent) and the
-  // timetable. The timetable fetch runs in parallel with the plan chain,
-  // and "now" is set immediately (it is just the client clock) so the
-  // screen renders as soon as the plan itself is ready. Extracted so
-  // plan management (rename/delete) can reload without a navigation.
+  // "now" is just the client clock; set immediately on mount.
+  useEffect(() => {
+    void Promise.resolve().then(() => {
+      setNow({ today: todayInMalaysia(), now: nowInMalaysia() });
+    });
+  }, []);
+
+  // Reload path for plan management (rename / delete) — NOT used for the
+  // initial render (the server page provided it). The timetable fetch
+  // runs in parallel with the plan chain.
   const load = useCallback(async () => {
     const supabase = createClient();
     const timetablePromise = loadTimetable(supabase).catch(
       () => null, // fall back to the default timetable rules
     );
     // Yield before the first setState: no synchronous state updates inside
-    // the effect body (React cascade rule / hooks lint).
+    // the callback body (React cascade rule / hooks lint).
     await Promise.resolve();
     setEmpty(false);
-    setNow({ today: todayInMalaysia(), now: nowInMalaysia() });
+    setLoadError(null);
     try {
       const list = await listPlans(supabase);
       setPlans(list);
@@ -110,12 +141,6 @@ export default function PlanView() {
     setTimetable(await timetablePromise);
   }, [idParam]);
 
-  useEffect(() => {
-    // Async continuation keeps the effect body free of synchronous
-    // state updates (React cascade rule / hooks lint).
-    void Promise.resolve().then(load);
-  }, [load]);
-
   const refreshNow = useCallback(() => {
     setNow({ today: todayInMalaysia(), now: nowInMalaysia() });
   }, []);
@@ -131,12 +156,15 @@ export default function PlanView() {
       const title = renameDraft.trim().slice(0, 200) || current.title;
       setCurrent({ ...current, title });
       setPlans(
-        (list) => list?.map((p) => (p.id === current.id ? { ...p, title } : p)) ?? null,
+        (list) =>
+          list?.map((p) => (p.id === current.id ? { ...p, title } : p)) ?? null,
       );
       setRenaming(false);
       setNote("Plan renamed.");
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : "Could not rename the plan.");
+      setLoadError(
+        e instanceof Error ? e.message : "Could not rename the plan.",
+      );
     } finally {
       setBusy(false);
     }
@@ -160,7 +188,9 @@ export default function PlanView() {
         await load(); // pick the most recent remaining plan
       }
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : "Could not delete the plan.");
+      setLoadError(
+        e instanceof Error ? e.message : "Could not delete the plan.",
+      );
     } finally {
       setDeleting(false);
     }
@@ -189,56 +219,6 @@ export default function PlanView() {
     [current],
   );
 
-  function tick(stepId: string, session: Session) {
-    void applyChange((data) => ({
-      ...data,
-      steps: data.steps.map((s) =>
-        s.id === stepId
-          ? {
-              ...s,
-              sessions: s.sessions.map((x) =>
-                x.id === session.id ? { ...x, done: !x.done } : x,
-              ),
-            }
-          : s,
-      ),
-    }));
-    if (!session.done) setNote(null);
-  }
-
-  function handleMove(stepId: string, session: Session) {
-    if (!current || !now) return;
-    refreshNow();
-    const moved = moveSession({
-      stepId,
-      session,
-      steps: current.data.steps,
-      deliverables: current.data.deliverables,
-      timetable,
-      today: now.today,
-      now: now.now,
-      bufferDays: current.data.settings.bufferDays,
-    });
-    if ("error" in moved) {
-      setNote("No free time before the deadline.");
-      return;
-    }
-    void applyChange((data) => ({
-      ...data,
-      steps: data.steps.map((s) =>
-        s.id === stepId
-          ? {
-              ...s,
-              sessions: s.sessions.map((x) => (x.id === session.id ? moved.session : x)),
-            }
-          : s,
-      ),
-    }));
-    setNote(
-      `Moved to ${formatYMD(moved.session.date)} ${formatHhmm(moved.session.start)}.`,
-    );
-  }
-
   function handleReplan() {
     if (!current) return;
     refreshNow();
@@ -256,11 +236,17 @@ export default function PlanView() {
   }
 
   const groups = useMemo(
-    () => (current && now ? groupSessions(current.data.steps, now.today, now.now) : null),
+    () =>
+      current && now
+        ? groupSessions(current.data.steps, now.today, now.now)
+        : null,
     [current, now],
   );
   const overload = useMemo(
-    () => (current ? overloadFromSteps(current.data.deliverables, current.data.steps) : []),
+    () =>
+      current
+        ? overloadFromSteps(current.data.deliverables, current.data.steps)
+        : [],
     [current],
   );
   const needsDate = useMemo(
@@ -268,43 +254,111 @@ export default function PlanView() {
     [current],
   );
   const progress = useMemo(
-    () => (current ? progressByDeliverable(current.data.steps) : new Map<string, { doneHours: number; totalHours: number }>()),
+    () =>
+      current
+        ? progressByDeliverable(current.data.steps)
+        : new Map<string, { doneHours: number; totalHours: number }>(),
     [current],
   );
+  const overall = useMemo(() => {
+    let doneHours = 0;
+    let totalHours = 0;
+    for (const entry of progress.values()) {
+      doneHours += entry.doneHours;
+      totalHours += entry.totalHours;
+    }
+    return {
+      doneHours: Math.round(doneHours * 10) / 10,
+      totalHours: Math.round(totalHours * 10) / 10,
+      percent: totalHours > 0 ? Math.round((doneHours / totalHours) * 100) : 0,
+    };
+  }, [progress]);
+  const share = useMemo(
+    () =>
+      current
+        ? ownershipHours(current.data.steps)
+        : { mineHours: 0, teamHours: 0 },
+    [current],
+  );
+  const whatsappText = useMemo(() => {
+    if (!current) return "";
+    const nearestDue =
+      current.data.deliverables
+        .map((d) => d.due_date)
+        .filter((d): d is string => d !== null)
+        .sort()[0] ?? null;
+    return whatsappSummary({
+      title: current.title,
+      dueDate: nearestDue,
+      steps: current.data.steps,
+      deliverables: current.data.deliverables,
+    });
+  }, [current]);
+  // 2.2: the fallback label shown when no custom short name is set.
+  const courseTagFallback = useMemo(
+    () => (current ? planShortLabel(current.title) : ""),
+    [current],
+  );
+  const [whatsappCopied, setWhatsappCopied] = useState(false);
+  // 2.5: the WhatsApp summary preview glides via .pd-collapse.
+  const [whatsappPreviewOpen, setWhatsappPreviewOpen] = useState(false);
+  async function copyWhatsAppSummary() {
+    try {
+      await navigator.clipboard.writeText(whatsappText);
+      setWhatsappCopied(true);
+      toast.success("Copied for WhatsApp");
+      window.setTimeout(() => setWhatsappCopied(false), 1600);
+    } catch {
+      setNote("Could not copy. Your browser blocked the clipboard.");
+    }
+  }
   const deliverableName = useCallback(
-    (id: string) => current?.data.deliverables.find((d) => d.id === id)?.name ?? id,
+    (id: string) =>
+      current?.data.deliverables.find((d) => d.id === id)?.name ?? id,
     [current],
   );
 
   if (loadError) {
     return (
-      <div className="flex flex-col gap-3">
-        <p role="alert" className="text-sm text-red-600">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-3 px-4 pt-4 md:max-w-2xl lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <p
+          role="alert"
+          className="rounded-[12px] border-2 border-danger-border bg-danger-bg p-3 text-[13px] leading-5 font-medium text-danger-text"
+        >
           {loadError}
         </p>
-        <Link href="/start" className="text-sm text-teal-700 underline">
-          ← Make a new plan
+        <Link
+          href="/start"
+          className="text-[13px] leading-5 text-primary underline"
+        >
+          Make a new plan
         </Link>
       </div>
     );
   }
 
   if (plans === null) {
-    return <p className="text-sm text-zinc-600">Loading…</p>;
+    return (
+      <p className="mx-auto w-full max-w-md px-4 pt-4 text-[13px] leading-5 text-muted md:max-w-2xl lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        Loading…
+      </p>
+    );
   }
 
   if (plans.length === 0) {
     return (
-      <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">No plans yet</h1>
-        <p className="text-sm text-zinc-600">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pt-4 md:max-w-2xl lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <h1 className="text-[20px] leading-[24px] font-bold tracking-[-0.02em]">
+          No plans yet
+        </h1>
+        <p className="text-[13px] leading-5 text-muted">
           Paste an assignment brief to make your first plan.
         </p>
         <Link
           href="/start"
-          className="flex h-11 items-center justify-center rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] text-sm font-semibold text-white"
+          className="flex h-11 items-center justify-center btn-pandan text-[13px] leading-5"
         >
-          Make my plan →
+          Make my plan
         </Link>
       </div>
     );
@@ -312,377 +366,520 @@ export default function PlanView() {
 
   if (empty) {
     return (
-      <section className="flex flex-col items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-8 text-center shadow-sm">
-        <p className="text-sm font-semibold">No plans yet</p>
-        <p className="text-sm text-zinc-600">
-          Paste an assignment brief and get a study plan that fits your real
-          free time.
-        </p>
-        <Link
-          href="/start"
-          className="mt-1 flex h-12 items-center justify-center rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] px-4 text-sm font-semibold text-white"
-        >
-          Make my plan →
-        </Link>
-      </section>
+      <div className="mx-auto w-full max-w-md px-4 pt-4 md:max-w-2xl lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <section className="flex flex-col items-center gap-3 rounded-[16px] border-2 border-line bg-surface p-8 text-center">
+          <p className="text-[13px] leading-5 font-semibold">No plans yet</p>
+          <p className="text-[13px] leading-5 text-muted">
+            Paste an assignment brief and get a study plan that fits your real
+            free time.
+          </p>
+          <Link
+            href="/start"
+            className="mt-1 flex h-11 items-center justify-center btn-pandan px-4 text-[13px] leading-5"
+          >
+            Make my plan
+          </Link>
+        </section>
+      </div>
     );
   }
 
   if (!current || !groups) {
-    return <p className="text-sm text-zinc-600">Loading…</p>;
-  }
-
-  function renderRow({ step, session }: SessionRow) {
     return (
-      <li
-        key={session.id}
-        className="flex items-center gap-3 py-3"
-      >
-        <input
-          type="checkbox"
-          checked={session.done}
-          onChange={() => tick(step.id, session)}
-          aria-label={`Mark "${step.title}" session as done`}
-          className="h-6 w-6 shrink-0"
-        />
-        <div className="min-w-0 flex-1">
-          <p className={`truncate text-sm font-medium ${session.done ? "text-zinc-400 line-through" : ""}`}>
-            {step.title}
-          </p>
-          <p className="text-xs text-zinc-600">
-            {formatHhmm(session.start)} – {formatHhmm(session.end)}
-            {step.deliverable_id ? ` · ${deliverableName(step.deliverable_id)}` : ""}
-          </p>
-        </div>
-        {session.done ? null : (
-          <button
-            type="button"
-            onClick={() => handleMove(step.id, session)}
-            disabled={busy}
-            className="h-9 shrink-0 rounded-xl border border-zinc-300 px-3 text-xs font-medium disabled:opacity-40"
-          >
-            Move
-          </button>
-        )}
-      </li>
+      <p className="mx-auto w-full max-w-md px-4 pt-4 text-[13px] leading-5 text-muted md:max-w-2xl lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        Loading…
+      </p>
     );
   }
 
-  const unscheduledSteps = current.data.steps.filter((s) => s.unscheduled_hours > 0);
-
   return (
-    <section className="flex flex-col gap-6">
-      {/* Header + plan switcher + management (rename / edit / delete) */}
-      <div className="flex flex-col gap-2">
-        {renaming ? (
-          <div className="flex flex-col gap-2">
-            <input
-              type="text"
-              value={renameDraft}
-              onChange={(e) => setRenameDraft(e.target.value)}
-              maxLength={200}
-              aria-label="Plan title"
-              className="h-11 rounded-xl border border-zinc-300 px-3 text-sm font-medium"
-            />
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={handleRename}
-                disabled={busy || !renameDraft.trim()}
-                className="h-9 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] px-4 text-xs font-semibold text-white disabled:opacity-50"
+    <section className="flex flex-col">
+      {/* R4: full-bleed white header strip — plan switcher + management
+          actions anchor the screen above the sunlit ivory canvas. */}
+      <header className="border-b border-line bg-surface">
+        <div className="mx-auto w-full max-w-2xl px-4 pb-4 pt-4 md:px-6 lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+          <div className="flex items-center justify-between gap-3">
+            {renaming ? (
+              <input
+                type="text"
+                value={renameDraft}
+                onChange={(e) => setRenameDraft(e.target.value)}
+                maxLength={200}
+                aria-label="Plan title"
+                autoFocus
+                className="h-11 min-w-0 flex-1 rounded-[8px] border border-line bg-surface px-3 text-[13px] leading-5 font-semibold text-deep-navy"
+              />
+            ) : plans.length > 1 ? (
+              <select
+                value={current.id}
+                onChange={(e) => router.push(`/plan?id=${e.target.value}`)}
+                aria-label="Switch plan"
+                className="h-11 max-w-[260px] min-w-0 flex-1 rounded-[8px] border border-line bg-background px-3 text-[15px] font-bold text-deep-navy"
               >
-                Save name
-              </button>
-              <button
-                type="button"
-                onClick={() => setRenaming(false)}
-                className="h-9 rounded-xl border border-zinc-300 px-4 text-xs font-medium"
-              >
-                Cancel
-              </button>
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <h1 className="truncate text-[20px] leading-[24px] font-bold tracking-[-0.02em] text-deep-navy">
+                {current.title}
+              </h1>
+            )}
+            {renaming ? (
+              <div className="flex shrink-0 items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleRename}
+                  disabled={busy || !renameDraft.trim()}
+                  className="text-[13px] font-semibold text-primary disabled:opacity-50"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRenaming(false)}
+                  className="text-[13px] text-muted"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => router.push(`/review?id=${current.id}`)}
+                  className="inline-flex min-h-10 items-center rounded-[10px] px-2.5 text-[13px] font-bold text-primary transition-colors hover:bg-primary-surface"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRenaming(true);
+                    setRenameDraft(current.title);
+                  }}
+                  className="inline-flex min-h-10 items-center rounded-[10px] px-2.5 text-[13px] font-bold text-foreground transition-colors hover:bg-background"
+                >
+                  Rename
+                </button>
+                <span
+                  aria-hidden="true"
+                  className="mx-0.5 h-4 w-px bg-line"
+                />
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="inline-flex min-h-10 items-center rounded-[10px] px-2.5 text-[13px] font-bold text-danger transition-colors hover:bg-danger-bg"
+                >
+                  Delete
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 pb-8 pt-4 md:px-6 lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        {/* 2.5: inline delete confirmation glides open/shut (.pd-collapse). */}
+        <div className="pd-collapse" data-open={confirmDelete && !renaming}>
+          <div inert={!(confirmDelete && !renaming)}>
+            <div className="flex flex-col gap-2.5 rounded-[16px] border-2 border-danger-border bg-danger-bg p-3.5 text-[13px] text-danger-text">
+              <p className="font-medium">
+                Delete &ldquo;{current.title}&rdquo;? This cannot be undone.
+                Your timetable and other plans are kept.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleDeletePlan}
+                  disabled={deleting}
+                  className="h-11 btn-danger px-4 text-xs disabled:opacity-50"
+                >
+                  {deleting ? "Deleting…" : "Yes, delete this plan"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  className="h-11 btn-outline bg-surface px-4 text-xs text-deep-navy"
+                >
+                  Keep it
+                </button>
+              </div>
             </div>
           </div>
-        ) : (
-          <>
-            <h1 className="text-2xl font-semibold tracking-tight">{current.title}</h1>
-            {plans.length > 1 ? (
-              <label className="flex items-center gap-2 text-xs text-zinc-600">
-                Plan
-                <select
-                  value={current.id}
-                  onChange={(e) => router.push(`/plan?id=${e.target.value}`)}
-                  className="h-9 flex-1 rounded-xl border border-zinc-300 px-2 text-sm"
+        </div>
+
+        {/* xl and up: two-column dashboard — progress tracking on the left,
+          rubric / needs-a-date / actions on the right (single column below). */}
+        <div className="flex flex-col gap-5 xl:grid xl:grid-cols-2 xl:items-start xl:gap-5">
+          <div className="flex flex-col gap-5">
+            {/* R4: progress card — overall + per-deliverable + course color picker */}
+            <div className="flex flex-col gap-4 rounded-[16px] border-2 border-line bg-surface p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{
+                      backgroundColor: getCourseColor(current.data.color).bar,
+                    }}
+                    aria-hidden="true"
+                  />
+                  <h2 className="text-[15px] leading-[20px] font-semibold tracking-[-0.015em] text-deep-navy">
+                    Overall progress
+                  </h2>
+                </div>
+                <span className="font-mono text-[11px] tabular text-muted">
+                  {overall.doneHours}h / {overall.totalHours}h ·{" "}
+                  {overall.percent}%
+                </span>
+              </div>
+              <ProgressBar value={overall.percent} />
+
+              {/* Course calendar color picker + short nickname (2.2) */}
+              <div className="flex flex-col gap-2 border-t border-line pt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11.5px] font-medium text-muted">
+                    Calendar color
+                  </span>
+                  <div
+                    className="flex items-center gap-1.5"
+                    role="radiogroup"
+                    aria-label="Course calendar color"
+                  >
+                    {COURSE_COLOR_KEYS.map((key) => {
+                      const token = COURSE_COLORS[key];
+                      const selected = (current.data.color ?? "indigo") === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          aria-label={token.label}
+                          title={token.label}
+                          disabled={busy}
+                          onClick={() =>
+                            void applyChange((data) => ({
+                              ...data,
+                              color: key,
+                            }))
+                          }
+                          className={`flex h-7 w-7 items-center justify-center rounded-full transition-transform active:scale-95 disabled:opacity-50 ${
+                            selected
+                              ? "ring-2 ring-deep-navy ring-offset-2 ring-offset-surface"
+                              : ""
+                          }`}
+                          style={{ backgroundColor: token.bar }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="course-short-name"
+                    className="shrink-0 text-[11.5px] font-medium text-muted"
+                  >
+                    Short name
+                  </label>
+                  <input
+                    key={current.id}
+                    id="course-short-name"
+                    type="text"
+                    defaultValue={current.data.shortLabel ?? ""}
+                    placeholder={courseTagFallback}
+                    maxLength={16}
+                    disabled={busy}
+                    onBlur={(e) => {
+                      const next = e.target.value.trim().slice(0, 16);
+                      if (next === (current.data.shortLabel ?? "")) return;
+                      void applyChange((data) => ({
+                        ...data,
+                        shortLabel: next || undefined,
+                      }));
+                    }}
+                    aria-describedby="course-short-name-hint"
+                    className="h-11 min-w-0 flex-1 rounded-[8px] border border-line bg-background px-3 text-[13px] leading-5 text-deep-navy disabled:opacity-50"
+                  />
+                </div>
+                <p
+                  id="course-short-name-hint"
+                  className="text-[10.5px] text-muted"
                 >
-                  {plans.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  Shown on calendar blocks and filter pills. Leave empty to use{" "}
+                  {courseTagFallback}.
+                </p>
+              </div>
+              {current.data.deliverables.map((d) => {
+                const entry = progress.get(d.id) ?? {
+                  doneHours: 0,
+                  totalHours: 0,
+                };
+                const percent =
+                  entry.totalHours > 0
+                    ? Math.min(
+                        100,
+                        Math.round((entry.doneHours / entry.totalHours) * 100),
+                      )
+                    : 0;
+                const deliverableSteps = current.data.steps.filter(
+                  (s) => s.deliverable_id === d.id,
+                );
+                const doneSteps = deliverableSteps.filter((s) =>
+                  isStepFinished(s),
+                ).length;
+                // R9: tapping a deliverable opens the interactive step sheet.
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => setSheetDeliverableId(d.id)}
+                    aria-haspopup="dialog"
+                    className="flex min-h-11 flex-col gap-1.5 rounded-[8px] px-2 py-1.5 text-left transition-colors hover:bg-primary-surface/50"
+                  >
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-[12.5px] font-semibold text-deep-navy">
+                        {d.name}
+                        {d.weight_percent !== null ? (
+                          <span className="font-normal text-muted">
+                            {" "}
+                            ({Math.round(d.weight_percent)}%)
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="shrink-0 font-mono text-[10.5px] tabular text-muted">
+                        {d.due_date ? formatYMD(d.due_date) : "no date"} ·{" "}
+                        {doneSteps}/{deliverableSteps.length} steps ›
+                      </span>
+                    </span>
+                    <ProgressBar value={percent} />
+                  </button>
+                );
+              })}
+              {/* W-F3: group split summary + WhatsApp copy */}
+              <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
+                <span className="text-[11px] text-muted">
+                  Your share: {share.mineHours}h · Teammates: {share.teamHours}h
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void copyWhatsAppSummary()}
+                  aria-live="polite"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line px-3 text-[11px] font-semibold text-foreground transition-colors hover:bg-track"
+                >
+                  {whatsappCopied ? (
+                    <span
+                      key="copied"
+                      className="pd-check-pop inline-flex items-center gap-1.5 text-primary"
+                    >
+                      <Check size={12} strokeWidth={2.5} aria-hidden />
+                      Copied
+                    </span>
+                  ) : (
+                    <span
+                      key="copy"
+                      className="inline-flex items-center gap-1.5"
+                    >
+                      <Copy size={12} strokeWidth={2} aria-hidden />
+                      Copy summary for WhatsApp
+                    </span>
+                  )}
+                </button>
+              </div>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setWhatsappPreviewOpen((v) => !v)}
+                  aria-expanded={whatsappPreviewOpen}
+                  className="flex min-h-9 items-center gap-1 text-[11px] font-medium text-muted transition-colors hover:text-deep-navy"
+                >
+                  Preview the summary
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                      whatsappPreviewOpen && "rotate-90",
+                    )}
+                  >
+                    ›
+                  </span>
+                </button>
+                <div className="pd-collapse" data-open={whatsappPreviewOpen}>
+                  <div inert={!whatsappPreviewOpen}>
+                    <pre className="mt-2 whitespace-pre-wrap rounded-[8px] bg-background p-3 font-mono text-[11px] leading-relaxed text-foreground">
+                      {whatsappText}
+                    </pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* R4: earned overload banner */}
+            {overload.length > 0 ? (
+              <div
+                role="status"
+                className="flex items-start gap-2.5 rounded-[12px] bg-[var(--urgent-bg)] p-3.5 text-[13px] text-[var(--urgent-text)]"
+              >
+                <span
+                  className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-urgent"
+                  aria-hidden="true"
+                />
+                <p>
+                  {overload
+                    .map(
+                      (o) =>
+                        `${Math.round(o.hoursShort)}h didn\u0027t fit before ${deliverableName(o.deliverableId)} is due`,
+                    )
+                    .join(". ")}
+                  . Raise your daily max hours or move a busy block, then
+                  re-plan.
+                </p>
+              </div>
             ) : null}
-            <div className="flex flex-wrap gap-2">
+          </div>
+          <div className="flex flex-col gap-5">
+            {/* R4: rubric alignment panel */}
+            {current.data.rubric.length > 0 ? (
+              <div className="flex flex-col gap-3 rounded-[16px] border-2 border-line bg-surface p-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-[15px] leading-[20px] font-semibold tracking-[-0.015em] text-foreground">
+                    What you&apos;re marked on
+                  </h2>
+                  <span className="font-mono text-[11px] text-muted">
+                    {rubricRows(current.data).length} criteria
+                  </span>
+                </div>
+                <ul className="flex flex-col gap-3">
+                  {rubricRows(current.data).map((row) => (
+                    <li key={row.criterion} className="flex flex-col gap-0.5">
+                      <span className="text-[13px] font-semibold text-foreground">
+                        {row.criterion}
+                      </span>
+                      <span className="text-[11px] text-muted">
+                        {row.weightPercent !== null
+                          ? `${Math.round(row.weightPercent)}% of marks · `
+                          : ""}
+                        {row.plannedHours}h planned (
+                        {Math.round(row.shareOfHours)}% of hours)
+                      </span>
+                      {row.flagged ? (
+                        <span className="text-[11px] font-medium text-urgent">
+                          {Math.round(row.weightPercent ?? 0)}% of marks ·{" "}
+                          {Math.round(row.shareOfHours)}% of hours: consider
+                          adding time
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+                {rubricRows(current.data).some(
+                  (row) => row.criterion === UNLINKED,
+                ) ? (
+                  <p className="text-[11px] text-muted">
+                    Some steps are not linked to a criterion — link them on the
+                    review screen to see the full breakdown.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* Overdue summary (sessions live on Now / Week) */}
+            {groups.overdue.length > 0 ? (
+              <p className="text-[11px] text-muted">
+                {groups.overdue.length} session
+                {groups.overdue.length === 1 ? "" : "s"} overdue —{" "}
+                <span className="font-semibold text-urgent">
+                  re-plan from now to reschedule them.
+                </span>
+              </p>
+            ) : null}
+
+            {/* Needs a date */}
+            {needsDate.length > 0 ? (
+              <div className="rounded-[16px] border-2 border-line bg-track p-3 text-[13px] text-foreground">
+                <p className="font-semibold">Needs a date</p>
+                <p className="mt-1 text-xs text-muted">
+                  Not scheduled yet: {needsDate.map((d) => d.name).join(", ")}.
+                  Set and confirm their dates on the review screen.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => router.push(`/review?id=${current.id}`)}
+                  className="mt-2 h-9 rounded-[8px] border border-line px-3 text-xs font-semibold text-foreground"
+                >
+                  Edit plan
+                </button>
+              </div>
+            ) : null}
+
+            {note ? (
+              <p className="text-[13px] leading-5 text-primary">{note}</p>
+            ) : null}
+
+            {/* Actions */}
+            <div className="flex flex-col gap-2.5">
               <button
                 type="button"
-                onClick={() => router.push(`/review?id=${current.id}`)}
-                className="h-9 rounded-xl border border-zinc-300 px-3 text-xs font-medium"
+                onClick={handleReplan}
+                disabled={busy}
+                className="h-11 btn-pandan text-[13px] leading-5 disabled:opacity-50"
               >
-                Edit plan
+                Re-plan from now
               </button>
+              {/* F2: calendar export — client-side blob, no server route. */}
               <button
                 type="button"
                 onClick={() => {
-                  setRenaming(true);
-                  setRenameDraft(current.title);
+                  if (current)
+                    downloadPlanIcs(current.data, current.id, current.title);
                 }}
-                className="h-9 rounded-xl border border-zinc-300 px-3 text-xs font-medium"
+                className="h-11 btn-outline bg-surface text-[13px] leading-5 text-deep-navy"
               >
-                Rename
+                Add to calendar (.ics)
               </button>
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(true)}
-                className="h-9 rounded-xl border border-red-200 px-3 text-xs font-medium text-red-700"
+              <Link
+                href="/start"
+                className="py-1 text-center text-[13px] leading-5 font-medium text-primary hover:text-deep-navy"
               >
-                Delete
-              </button>
+                + Make another plan
+              </Link>
             </div>
-            {confirmDelete ? (
-              <div className="flex flex-col gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700">
-                <p>
-                  Delete &ldquo;{current.title}&rdquo;? This cannot be undone.
-                  Your timetable and other plans are kept.
-                </p>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={handleDeletePlan}
-                    disabled={deleting}
-                    className="h-9 rounded-xl bg-red-600 px-3 text-xs font-semibold text-white disabled:opacity-50"
-                  >
-                    {deleting ? "Deleting…" : "Yes, delete this plan"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDelete(false)}
-                    className="h-9 rounded-xl border border-zinc-300 px-3 text-xs font-medium"
-                  >
-                    Keep it
-                  </button>
-                </div>
-              </div>
-            ) : null}
-          </>
-        )}
-      </div>
-
-      {/* Overload banner */}
-      {overload.length > 0 ? (
-        <div className="flex flex-col gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-          {overload.map((o) => (
-            <p key={o.deliverableId}>
-              About {Math.round(o.hoursShort)} hours do not fit before{" "}
-              {deliverableName(o.deliverableId)} is due.
-            </p>
-          ))}
-          <p className="text-xs">
-            You could raise your daily hours in the timetable, free more days
-            before the deadline, or ask your lecturer for an extension.
-          </p>
+          </div>
         </div>
-      ) : null}
 
-      {/* Per-deliverable progress */}
-      {current.data.deliverables.length > 0 ? (
-        <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 shadow-sm p-3">
-          {current.data.deliverables.map((d) => {
-            const entry = progress.get(d.id) ?? { doneHours: 0, totalHours: 0 };
-            const percent =
-              entry.totalHours > 0
-                ? Math.min(100, Math.round((entry.doneHours / entry.totalHours) * 100))
-                : 0;
-            return (
-              <div key={d.id} className="flex flex-col gap-1">
-                <div className="flex justify-between text-xs">
-                  <span className="font-medium">{d.name}</span>
-                  <span className="text-zinc-500">
-                    {Math.round(entry.doneHours)} / {Math.round(entry.totalHours)} h ·{" "}
-                    {percent}%
-                  </span>
-                </div>
-                <div className="h-2 rounded-full bg-zinc-200">
-                  <div
-                    className="h-2 rounded-full bg-gradient-to-r from-teal-600 to-teal-400"
-                    style={{ width: `${percent}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      ) : null}
-
-      {/* What you're marked on (F3, collapsed by default) */}
-      {current.data.rubric.length > 0 ? (
-        <details className="rounded-xl border border-zinc-200 shadow-sm p-3">
-          <summary className="text-sm font-semibold">
-            What you&apos;re marked on
-          </summary>
-          <p className="mt-1 text-xs text-zinc-600">
-            Where your planned hours go, against each rubric criterion&apos;s
-            weight.
-          </p>
-          <ul className="mt-2 flex flex-col gap-2">
-            {rubricRows(current.data).map((row) => (
-              <li key={row.criterion} className="flex flex-col gap-1">
-                <div className="flex justify-between gap-3 text-xs">
-                  <span className="font-medium">{row.criterion}</span>
-                  <span className="shrink-0 text-zinc-500">
-                    {row.weightPercent !== null
-                      ? `${Math.round(row.weightPercent)}% of marks · `
-                      : ""}
-                    {row.plannedHours} h planned ({Math.round(row.shareOfHours)}
-                    % of hours)
-                  </span>
-                </div>
-                {row.flagged ? (
-                  <p className="text-xs text-amber-700">
-                    Worth {Math.round(row.weightPercent ?? 0)}% of the marks,
-                    but only {Math.round(row.shareOfHours)}% of your planned
-                    hours — you could give it more time.
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          {rubricRows(current.data).some((row) => row.criterion === UNLINKED) ? (
-            <p className="mt-2 text-xs text-zinc-500">
-              Some steps are not linked to a criterion — link them on the
-              review screen to see the full breakdown.
-            </p>
-          ) : null}
-        </details>
-      ) : null}
-
-      {/* Overdue */}
-      {groups.overdue.length > 0 ? (
-        <div className="flex flex-col gap-1">
-          <h2 className="text-sm font-semibold text-red-700">Overdue</h2>
-          <p className="text-xs text-zinc-500">
-            These sessions have passed. Re-plan from now to reschedule them.
-          </p>
-          <ul className="flex flex-col divide-y divide-zinc-200">
-            {groups.overdue.map(renderRow)}
-          </ul>
-        </div>
-      ) : null}
-
-      {/* Today */}
-      <div className="flex flex-col gap-1">
-        <h2 className="text-sm font-semibold">Today</h2>
-        {groups.today.length === 0 ? (
-          <p className="text-sm text-zinc-500">Nothing left today.</p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-zinc-200">
-            {groups.today.map(renderRow)}
-          </ul>
-        )}
-      </div>
-
-      {/* Upcoming (next 14 days) */}
-      <div className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold">Upcoming</h2>
-        {groups.upcoming.length === 0 ? (
-          <p className="text-sm text-zinc-500">No sessions in the next 14 days.</p>
-        ) : (
-          groups.upcoming.map((day) => (
-            <div key={day.date} className="flex flex-col gap-1">
-              <p className="text-xs font-semibold text-zinc-500">
-                {formatYMD(day.date)}
-              </p>
-              <ul className="flex flex-col divide-y divide-zinc-200">
-                {day.rows.map(renderRow)}
-              </ul>
-            </div>
-          ))
-        )}
-      </div>
-
-      {/* Later (collapsed) */}
-      {groups.later.length > 0 ? (
-        <details className="rounded-xl border border-zinc-200 shadow-sm p-3">
-          <summary className="text-sm font-semibold">
-            Later ({groups.later.reduce((n, g) => n + g.rows.length, 0)} sessions)
-          </summary>
-          {groups.later.map((day) => (
-            <div key={day.date} className="mt-2 flex flex-col gap-1">
-              <p className="text-xs font-semibold text-zinc-500">{formatYMD(day.date)}</p>
-              <ul className="flex flex-col divide-y divide-zinc-200">
-                {day.rows.map(renderRow)}
-              </ul>
-            </div>
-          ))}
-        </details>
-      ) : null}
-
-      {/* Needs a date */}
-      {needsDate.length > 0 ? (
-        <div className="rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700">
-          <p className="font-semibold">Needs a date</p>
-          <p className="text-xs">
-            These deliverables are not scheduled yet:{" "}
-            {needsDate.map((d) => d.name).join(", ")}. Open the plan editor
-            to set and confirm their dates, then re-schedule.
-          </p>
-          <button
-            type="button"
-            onClick={() => router.push(`/review?id=${current.id}`)}
-            className="mt-2 h-9 rounded-xl border border-zinc-300 px-3 text-xs font-medium"
-          >
-            Edit plan
-          </button>
-        </div>
-      ) : null}
-
-      {/* Unscheduled */}
-      {unscheduledSteps.length > 0 ? (
-        <div className="rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700">
-          <p className="font-semibold">Unscheduled</p>
-          <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4 text-xs">
-            {unscheduledSteps.map((s) => (
-              <li key={s.id}>
-                {s.title}: {s.unscheduled_hours} h did not fit before the deadline
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {note ? <p className="text-sm text-teal-700">{note}</p> : null}
-
-      {/* Actions */}
-      <div className="flex flex-col gap-2">
-        <button
-          type="button"
-          onClick={handleReplan}
-          disabled={busy}
-          className="h-12 rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] text-sm font-semibold text-white disabled:opacity-50"
-        >
-          Re-plan from now
-        </button>
-        {/* F2: calendar export — client-side blob, no server route. */}
-        <button
-          type="button"
-          onClick={() => {
-            if (current) downloadPlanIcs(current.data, current.id, current.title);
+        {/* R9: deliverable step sheet */}
+        <StepSheet
+          open={sheetDeliverableId !== null}
+          onOpenChange={(open) => {
+            if (!open) setSheetDeliverableId(null);
           }}
-          className="h-12 rounded-xl border border-zinc-300 text-sm font-medium text-zinc-700"
-        >
-          Add to calendar (.ics)
-        </button>
-        <Link href="/start" className="text-center text-sm text-teal-700 underline">
-          Make another plan
-        </Link>
+          deliverable={
+            current.data.deliverables.find(
+              (d) => d.id === sheetDeliverableId,
+            ) ?? null
+          }
+          steps={current.data.steps.filter(
+            (s) => s.deliverable_id === sheetDeliverableId,
+          )}
+          busy={busy}
+          onToggleStep={(stepId) => {
+            void applyChange((data) => ({
+              ...data,
+              steps: data.steps.map((s) => {
+                if (s.id !== stepId) return s;
+                const finished = isStepFinished(s);
+                const nextDone = !finished;
+                return {
+                  ...s,
+                  done: nextDone,
+                  sessions: s.sessions.map((x) => ({ ...x, done: nextDone })),
+                };
+              }),
+            }));
+          }}
+        />
       </div>
     </section>
   );

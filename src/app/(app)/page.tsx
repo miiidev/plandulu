@@ -1,84 +1,33 @@
-"use client";
+import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/auth";
+import { loadAllPlans } from "@/lib/storage/planRepo";
+import { loadTimetable } from "@/lib/storage/timetableRepo";
+import NowView, { type NowPlanDoc } from "./now-view";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+export const metadata = { title: "Now" };
 
-// Stage 1 placeholder home: proves sign-in works and offers sign-out.
-export default function HomePage() {
-  const router = useRouter();
-  const [signingOut, setSigningOut] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  // The layout already verified the user server-side; this read is only to
-  // show the email without another round trip.
-  const [email, setEmail] = useState<string | null>(null);
-  useEffect(() => {
-    const supabase = createClient();
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      setEmail(user?.email ?? null);
-    });
-  }, []);
-
-  async function handleSignOut() {
-    setSigningOut(true);
-    setError(null);
-    const supabase = createClient();
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      // Friendly message only — never surface raw provider errors.
-      setError("Could not sign out. Please try again.");
-      setSigningOut(false);
-      return;
-    }
-    router.replace("/login");
+// The Now screen's data loads on the SERVER (all plans at once, W-F1
+// multi-plan) so the first paint already contains the timeline — no
+// client-side waterfall, no skeleton flash. The client view owns the
+// clock, the plan filter and the tick/move interactions. Auth verification
+// shares the layout's request-cached getUser().
+export default async function NowPage() {
+  const supabase = await createClient();
+  const [user, plans, timetable] = await Promise.all([
+    getVerifiedUser(),
+    loadAllPlans(supabase).catch(() => []),
+    loadTimetable(supabase).catch(() => null),
+  ]);
+  if (!user) {
+    // The (app) layout is the security boundary; this is a backstop.
+    return null;
   }
 
-  return (
-    <section className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          You&apos;re signed in
-        </h1>
-        <p className="mt-1 text-sm text-zinc-600">
-          {email === null ? "Loading account…" : email}
-        </p>
-      </div>
+  const docs: NowPlanDoc[] = plans.map((p) => ({
+    id: p.id,
+    title: p.title,
+    data: p.data,
+  }));
 
-      <p className="text-sm text-zinc-600">
-        Paste an assignment brief and get a study plan that fits your real
-        free time.
-      </p>
-
-      <Link
-        href="/start"
-        className="flex h-11 items-center justify-center rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] text-sm font-semibold text-white"
-      >
-        Make my plan →
-      </Link>
-
-      <Link
-        href="/timetable"
-        className="flex h-11 items-center justify-center rounded-xl border border-zinc-300 text-sm font-medium"
-      >
-        Set up / edit your timetable
-      </Link>
-
-      {error ? (
-        <p role="alert" className="text-sm text-red-600">
-          {error}
-        </p>
-      ) : null}
-
-      <button
-        type="button"
-        onClick={handleSignOut}
-        disabled={signingOut}
-        className="h-11 rounded-xl border border-zinc-300 px-4 text-sm font-medium disabled:opacity-50"
-      >
-        {signingOut ? "Signing out…" : "Sign out"}
-      </button>
-    </section>
-  );
+  return <NowView plans={docs} timetable={timetable} />;
 }

@@ -1,59 +1,53 @@
 import { createClient } from "@/lib/supabase/server";
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import { getVerifiedUser } from "@/lib/supabase/auth";
+import { assignPlanColors } from "@/lib/courseColors";
+import { planHeaderStats } from "@/lib/planView";
+import { loadAllPlans } from "@/lib/storage/planRepo";
+import AppShell from "./app-shell";
 
 // Protected layout for the whole (app) route group.
-// Always verifies the user server-side with supabase.auth.getUser() —
-// never trust the cookie alone.
+// Always verifies the user server-side with supabase.auth.getUser() (via
+// the request-cached helper) — never trust the cookie alone. The layout
+// persists across client navigations, so the plans fetch runs on full page
+// loads only (not per tab switch). The plan list feeds the desktop
+// sidebar's Active plans cards.
 export default async function AppLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+
+  const [user, plans] = await Promise.all([
+    getVerifiedUser(),
+    loadAllPlans(supabase).catch(() => []),
+  ]);
 
   if (!user) {
     redirect("/login");
   }
 
+  const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+  const rawName =
+    (typeof meta.full_name === "string" && meta.full_name.trim()) ||
+    (typeof meta.name === "string" && meta.name.trim()) ||
+    (user.email ? user.email.split("@")[0] : null) ||
+    (user.is_anonymous ? "Trial account" : "Student");
+
+  const planColors = assignPlanColors(plans);
+
   return (
-    <div className="flex min-h-dvh flex-col">
-      {/* Sticky, blurred header with the brand mark (UI refresh). */}
-      <header className="sticky top-0 z-20 border-b border-zinc-200/80 bg-white/85 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-md flex-col gap-1.5 px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-teal-700 shadow-sm transition-transform active:scale-[0.98] text-[11px] font-bold text-white shadow-sm">
-              AD
-            </span>
-            <span className="text-sm font-semibold tracking-tight">
-              Assignment Divider
-            </span>
-          </div>
-          <nav className="flex flex-wrap gap-1 text-xs font-medium">
-            {[
-              { href: "/", label: "Home" },
-              { href: "/plan", label: "Plan" },
-              { href: "/start", label: "Start" },
-              { href: "/timetable", label: "Timetable" },
-              { href: "/settings", label: "Settings" },
-            ].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="flex min-h-[36px] items-center rounded-full px-3 py-1.5 text-zinc-600 transition-colors hover:bg-teal-50 hover:text-teal-700 active:bg-teal-100"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-md flex-1 px-4 py-6">
-        {children}
-      </main>
-    </div>
+    <AppShell
+      plans={plans.map((p) => ({
+        id: p.id,
+        title: p.title,
+        color: planColors.get(p.id),
+        ...planHeaderStats(p.data),
+      }))}
+      userName={rawName}
+    >
+      <main className="min-h-dvh pb-24 md:pb-10 lg:pb-0">{children}</main>
+    </AppShell>
   );
 }

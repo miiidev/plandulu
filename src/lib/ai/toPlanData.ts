@@ -9,6 +9,17 @@ import type { PlanFromAi } from "./plan";
 export interface ToPlanDataOptions {
   /** Injectable id generator (tests use a deterministic one). */
   newId?: () => string;
+  /**
+   * Default finish-early buffer (user preference, 0–3) applied to NEW
+   * plans. Defaults to 1 (the previous behaviour) so all callers and
+   * tests without the option are unchanged.
+   */
+  defaultBufferDays?: number;
+}
+
+function clampBuffer(days: number | undefined): number {
+  if (days === undefined) return 1;
+  return Math.min(3, Math.max(0, Math.round(days)));
 }
 
 /** Convert the AI output into the app's PlanData document. */
@@ -18,6 +29,7 @@ export function aiPlanToPlanData(
   options: ToPlanDataOptions = {},
 ): PlanData {
   const newId = options.newId ?? (() => crypto.randomUUID());
+  const bufferDays = clampBuffer(options.defaultBufferDays);
 
   const deliverables = ai.deliverables.map((d) => ({
     id: newId(),
@@ -58,7 +70,7 @@ export function aiPlanToPlanData(
     format_requirements: ai.format_requirements,
     warnings: ai.warnings,
     steps,
-    settings: { bufferDays: 1 },
+    settings: { bufferDays },
   };
 }
 
@@ -68,7 +80,9 @@ export function planTitle(ai: { title: string }): string {
 }
 
 /** A blank plan for manual mode ("Fill it in myself"). */
-export function emptyManualPlanData(): PlanData {
+export function emptyManualPlanData(
+  options: ToPlanDataOptions = {},
+): PlanData {
   return {
     version: 1,
     source: "manual",
@@ -78,7 +92,7 @@ export function emptyManualPlanData(): PlanData {
     format_requirements: { word_count: null, citation_style: null, other: null },
     warnings: [],
     steps: [],
-    settings: { bufferDays: 1 },
+    settings: { bufferDays: clampBuffer(options.defaultBufferDays) },
   };
 }
 

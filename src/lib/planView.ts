@@ -10,6 +10,7 @@ import { durationMinutes } from "@/lib/schedule/time";
 import type {
   Hhmm,
   OverloadEntry,
+  PlanData,
   ScheduleDeliverable,
   ScheduleStep,
   Session,
@@ -147,4 +148,32 @@ export function progressByDeliverable(
     map.set(step.deliverable_id, entry);
   }
   return map;
+}
+
+/**
+ * Sidebar / header stats for one plan (desktop "Active plans" cards):
+ * the earliest confirmed-or-not due date and the overall done-hours
+ * percentage. Pure — no clock reads.
+ */
+export function planHeaderStats(data: PlanData): {
+  dueDate: YMD | null;
+  percent: number;
+} {
+  const dueDate =
+    data.deliverables
+      .map((d) => d.due_date)
+      .filter((d): d is YMD => d !== null)
+      .sort()[0] ?? null;
+  const progress = progressByDeliverable(data.steps);
+  let doneHours = 0;
+  let totalHours = 0;
+  for (const entry of progress.values()) {
+    doneHours += entry.doneHours;
+    totalHours += entry.totalHours;
+  }
+  const percent =
+    totalHours > 0
+      ? Math.min(100, Math.round((doneHours / totalHours) * 100))
+      : 0;
+  return { dueDate, percent };
 }

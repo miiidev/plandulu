@@ -267,8 +267,113 @@ export function copyClassesToDays(
   const copies: Class[] = [];
   for (const day of targetDays) {
     for (const c of source) {
-      copies.push({ id: newId(), day, start: c.start, end: c.end, name: c.name });
+      copies.push({
+        id: newId(),
+        day,
+        start: c.start,
+        end: c.end,
+        name: c.name,
+        ...(c.color ? { color: c.color } : {}),
+      });
     }
   }
   return copies;
+}
+
+/** Minutes between two HH:MM strings (returns 0 if end <= start). */
+export function durationMinutes(start: string, end: string): number {
+  const [sh, sm] = start.split(":").map(Number);
+  const [eh, em] = end.split(":").map(Number);
+  if ([sh, sm, eh, em].some(Number.isNaN)) return 0;
+  return Math.max(0, eh * 60 + em - (sh * 60 + sm));
+}
+
+/** Adds delta minutes to an HH:MM string, clamped to [00:00, 23:45]. */
+export function addMinutesToHhmm(hhmm: string, deltaMin: number): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return hhmm;
+  const total = Math.min(23 * 60 + 45, Math.max(0, h * 60 + m + deltaMin));
+  const nh = Math.floor(total / 60);
+  const nm = total % 60;
+  return `${String(nh).padStart(2, "0")}:${String(nm).padStart(2, "0")}`;
+}
+
+export interface DuplicateDaysResult {
+  added: Class[];
+  skipped: Array<{ day: Day; reason: string }>;
+}
+
+/**
+ * Duplicates a single class to one or more target days at the same time
+ * WITHOUT overwriting existing classes on those days. Conflicting days are
+ * skipped with an explanation.
+ */
+export function duplicateClassToDays(
+  source: Pick<Class, "name" | "start" | "end" | "color">,
+  targetDays: Day[],
+  existing: Class[],
+  newId: () => string = () => crypto.randomUUID(),
+): DuplicateDaysResult {
+  const added: Class[] = [];
+  const skipped: Array<{ day: Day; reason: string }> = [];
+  const pool = [...existing];
+  const uniqueDays = Array.from(new Set(targetDays));
+
+  for (const day of uniqueDays) {
+    const issues = classIssues(
+      { day, start: source.start, end: source.end, name: source.name },
+      pool,
+    );
+    if (issues.length > 0) {
+      skipped.push({ day, reason: issues[0].message });
+      continue;
+    }
+    const created: Class = {
+      id: newId(),
+      day,
+      start: source.start,
+      end: source.end,
+      name: source.name.trim(),
+      ...(source.color ? { color: source.color } : {}),
+    };
+    added.push(created);
+    pool.push(created);
+  }
+  return { added, skipped };
+}
+
+export type PasteClassResult =
+  | { ok: true; created: Class }
+  | { ok: false; issues: ValidationIssue[] };
+
+/**
+ * Pastes a copied class at any target day + start time. When `target.end` is
+ * omitted, preserves the source class's duration (clamped to 23:45).
+ */
+export function pasteClassAtSlot(
+  source: Pick<Class, "name" | "start" | "end" | "color">,
+  target: { day: Day; start: string; end?: string },
+  existing: Class[],
+  newId: () => string = () => crypto.randomUUID(),
+): PasteClassResult {
+  const dur = Math.max(30, durationMinutes(source.start, source.end));
+  const end = target.end ?? addMinutesToHhmm(target.start, dur);
+  const issues = classIssues(
+    { day: target.day, start: target.start, end, name: source.name },
+    existing,
+  );
+  if (issues.length > 0) {
+    return { ok: false, issues };
+  }
+  return {
+    ok: true,
+    created: {
+      id: newId(),
+      day: target.day,
+      start: target.start,
+      end,
+      name: source.name.trim(),
+      ...(source.color ? { color: source.color } : {}),
+    },
+  };
 }
