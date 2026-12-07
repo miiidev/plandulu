@@ -8,6 +8,17 @@ document (section 14); work one stage at a time and stop for the owner's
 in `HANDOVER-PHASE2.md`** â€” features F1â€“F9, working rules, architecture
 map, and gotchas.
 
+## PWA Icons: Real Logo Instead of Green Squares (2026-12-08)
+
+- **`public/icon-192.png`, `icon-512.png`, `apple-touch-icon.png`**: the PNG
+  icons were placeholder solid green squares, so the installed app's
+  home-screen icon AND the PWA launch splash (generated from the manifest
+  icon + name + background_color) showed "just a green square". Rasterized
+  `plandulu-logo.svg` into exact 192/512/180 px PNGs (Chrome headless at a
+  512 viewport with device-scale-factor downsampling; verified pixel
+  dimensions and visual content). No manifest/layout changes needed —
+  filenames and references are unchanged.
+
 ## Rename: Assignment Divider → PlanDulu (2026-12-08)
 
 - **PWA install title (`public/manifest.webmanifest`)**: `name`/`short_name`
