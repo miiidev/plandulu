@@ -8,6 +8,26 @@ document (section 14); work one stage at a time and stop for the owner's
 in `HANDOVER-PHASE2.md`** â€” features F1â€“F9, working rules, architecture
 map, and gotchas.
 
+## iOS Launch Images, Branded 404, cron-job.org Trigger (2026-12-08)
+
+- **iOS splash (`src/app/layout.tsx`, `public/apple-splash-*.png`)**: the
+  manifest splash only covers Android — installed PWAs on iPhone launched
+  to a white flash. Added 8 portrait `apple-touch-startup-image` links
+  (modern @3x notch/Dynamic Island sizes + the @2x classics; ~208 KB
+  total, fetched only by iOS at launch) rendering the logo + PlanDulu
+  wordmark on Pandan green.
+- **Branded 404 (`src/app/not-found.tsx`)**: replaces the default Next.js
+  404 with a Pandan card — logo, "That page slipped out of the plan", and
+  a tactile Back to Now button. Works signed in or not (outside the
+  auth-gated (app) shell).
+- **cron-job.org trigger (`src/app/api/push/cron/route.ts`)**: the owner
+  now runs reminders via an external cron service (cron-job.org) pointed
+  at the Vercel deployment. The route previously accepted POST only, but
+  cron-job.org defaults to GET — both methods now run the same handler.
+  Auth unchanged: `Authorization: Bearer <CRON_SECRET>` header, which must
+  be configured in the service's request headers.
+- README reminders section updated to match.
+
 ## Interaction Motion Polish Pass (2026-12-08)
 
 A restrained pass within the DESIGN.md motion rules (state-conveying,

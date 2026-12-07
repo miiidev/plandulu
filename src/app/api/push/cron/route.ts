@@ -3,15 +3,15 @@ import { sendWebPush, type VapidKeys } from "@/lib/push/send";
 import { malaysiaNow } from "@/lib/push/window";
 import { createClient } from "@/lib/supabase/server";
 
-// POST /api/push/cron — the reminder sender (F9). Originally called by a
-// Cloudflare Cron Trigger every 15 minutes; that deployment is gone, and no
-// scheduler triggers it today. The endpoint stays so it can be wired to a
-// vercel.json cron or an external cron service later. Protected by the
-// CRON_SECRET (not by a user session).
+// /api/push/cron — the reminder sender (F9). Triggered today by an external
+// cron service (cron-job.org) pointed at the deployment; the Vercel-CLI-less
+// setup documents it in the README. Both POST and GET are accepted because
+// external schedulers default to GET. Protected by the CRON_SECRET via the
+// `Authorization: Bearer <secret>` header (not by a user session).
 // Reads only opaque codes; never logs session or payload content.
 export const maxDuration = 60; // Vercel function limit
 
-export async function POST(request: Request) {
+async function handleCron(request: Request) {
   const secret = process.env.CRON_SECRET;
   const provided = request.headers.get("authorization") ?? "";
   if (!secret || provided !== `Bearer ${secret}`) {
@@ -62,3 +62,6 @@ export async function POST(request: Request) {
 
   return Response.json({ sent, removed, matched: pushes.length });
 }
+
+export const POST = handleCron;
+export const GET = handleCron;

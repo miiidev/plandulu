@@ -81,12 +81,12 @@ You only do this once. Detailed click-by-click steps are maintained in
   bundle). Server-only variables (`OPENROUTER_API_KEY` etc.) are regular
   environment variables.
 - The AI route sets `maxDuration = 60` to allow the long OpenRouter fetch.
-- Session-start push reminders: the `/api/push/cron` endpoint is kept, but
-  no scheduler triggers it yet (it previously ran on a Cloudflare cron
-  every 15 minutes). To re-enable, add a `vercel.json` cron — note Vercel's
-  Hobby plan only allows once-a-day crons; `*/15 * * * *` needs Pro — or
-  point any external cron service at `POST /api/push/cron` with the
-  `Authorization: Bearer <CRON_SECRET>` header.
+- Session-start push reminders: `/api/push/cron` is triggered by an
+  external cron service (cron-job.org) every 15 minutes. The endpoint
+  accepts **GET or POST** and requires the
+  `Authorization: Bearer <CRON_SECRET>` header (configure it in the
+  service's request headers). See the "Push reminders" setup notes in
+  PROGRESS.md for the Supabase secret store (`private.app_secrets`).
 
 ## Database design
 
