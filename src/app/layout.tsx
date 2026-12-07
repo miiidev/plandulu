@@ -17,7 +17,17 @@ const robotoMono = Roboto_Mono({
   weight: ["400", "500", "600"],
 });
 
+// Absolute URL base for Open Graph/Twitter metadata. The Vercel production
+// URL env resolves automatically; NEXT_PUBLIC_SITE_URL overrides it (set it
+// in Vercel env vars if a custom domain is attached later).
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "https://plandulu-one.vercel.app");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
     default: "PlanDulu",
     template: "%s · PlanDulu",
@@ -26,6 +36,29 @@ export const metadata: Metadata = {
     "Paste your assignment brief. PlanDulu fits the work into your real free time.",
   applicationName: "PlanDulu",
   manifest: "/manifest.webmanifest",
+  openGraph: {
+    type: "website",
+    siteName: "PlanDulu",
+    title: "PlanDulu",
+    description:
+      "Paste your assignment brief. PlanDulu fits the work into your real free time.",
+    url: "/",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "PlanDulu — assignments that fit your real free time",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "PlanDulu",
+    description:
+      "Paste your assignment brief. PlanDulu fits the work into your real free time.",
+    images: ["/og-image.png"],
+  },
   icons: {
     icon: [
       { url: "/plandulu-logo.svg", type: "image/svg+xml" },

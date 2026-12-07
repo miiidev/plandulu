@@ -8,6 +8,20 @@ document (section 14); work one stage at a time and stop for the owner's
 in `HANDOVER-PHASE2.md`** â€” features F1â€“F9, working rules, architecture
 map, and gotchas.
 
+## Link Previews: Open Graph Metadata + OG Image (2026-12-08)
+
+- **`src/app/layout.tsx`**: the app had no Open Graph/Twitter metadata, so
+  pasted links showed a stale cached title ("Assignment Divider") and no
+  image. Added `metadataBase` (resolves from `NEXT_PUBLIC_SITE_URL` →
+  Vercel's `VERCEL_PROJECT_PRODUCTION_URL` → `https://plandulu-one.vercel.app`
+  fallback), full `openGraph` (title/description/siteName/url) and
+  `twitter` (`summary_large_image`) blocks.
+- **`public/og-image.png` (new, 1200×630)**: Pandan-green preview card with
+  the logo, PlanDulu wordmark and tagline (Chrome-headless render, like the
+  PWA icons).
+- Scraper caches: WhatsApp/iMessage/Facebook cache previews per URL; use
+  the Facebook Sharing Debugger to force a re-scrape after deploy.
+
 ## PWA Icons: Real Logo Instead of Green Squares (2026-12-08)
 
 - **`public/icon-192.png`, `icon-512.png`, `apple-touch-icon.png`**: the PNG
