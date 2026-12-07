@@ -14,9 +14,8 @@ date. Tick sessions off, move them, and re-plan when you fall behind.
 - [Supabase](https://supabase.com) — Postgres + Auth (Google sign-in) via
   `@supabase/ssr`, Row Level Security on every table
 - [Zod](https://zod.dev), [date-fns](https://date-fns.org), [Vitest](https://vitest.dev)
-- Deployed on [Cloudflare Workers](https://workers.cloudflare.com) via
-  [`@opennextjs/cloudflare`](https://opennext.js.org/cloudflare) (free plan,
-  no spin-down)
+- Deployed on [Vercel](https://vercel.com) (Git integration: every push to
+  `master` deploys automatically; plain Next.js, no adapter)
 
 ## Local development
 
@@ -49,7 +48,7 @@ npm run build
 
 `.env.local` is git-ignored. Never commit real keys.
 
-## Manual setup (Supabase + Google + Cloudflare)
+## Manual setup (Supabase + Google + Vercel)
 
 You only do this once. Detailed click-by-click steps are maintained in
 [PROGRESS.md](PROGRESS.md) ("Owner manual steps"). Summary:
@@ -66,32 +65,28 @@ You only do this once. Detailed click-by-click steps are maintained in
    coursemate) as OAuth consent-screen **test users**.
 4. **Set Auth URLs** in Supabase (Authentication → URL Configuration):
    Site URL and Redirect URLs for `http://localhost:3000/**` and your
-   Cloudflare domain.
-5. **Deploy to Cloudflare Workers**: push this repo to GitHub, then in the
-   Cloudflare dashboard (Workers & Pages → Create → Import a repository)
-   connect the repo. Set the environment variables (see
-   "Deploying to Cloudflare" below) and let Workers Builds deploy on every
-   push. Alternatively, from a machine with `wrangler` logged in:
-   `npm run deploy`.
-6. **On your phone**: open the `https://plandulu.<your-subdomain>.workers.dev`
-   link, sign in, and use the browser's "Add to Home screen" to install it
-   as a PWA.
+   Vercel domain.
+5. **Deploy to Vercel**: push this repo to GitHub, then in
+   [Vercel](https://vercel.com) (**Add New → Project → Import** the repo)
+   connect it. Add the environment variables (see the table above) in
+   Project Settings → Environment Variables, then **Redeploy**.
+6. **On your phone**: open the Vercel link, sign in, and use the browser's
+   "Add to Home screen" to install it as a PWA.
 
-### Deploying to Cloudflare
+### Deploying on Vercel
 
-- The app is converted for Workers by
-  [`@opennextjs/cloudflare`](https://opennext.js.org/cloudflare)
-  (`wrangler.jsonc`, `open-next.config.ts`). Local development stays plain
-  `npm run dev`; `npm run preview` runs the real Workers runtime locally.
-- Verified: the built Worker is ~1.8 MiB gzipped (the free-plan limit is
-  3 MiB), and `src/proxy.ts` (session refresh) is supported experimentally
-  by the adapter.
+- Plain Next.js — no adapter or host-specific config. Every push to
+  `master` builds and deploys automatically.
 - `NEXT_PUBLIC_*` variables are **build-time** (inlined into the browser
-  bundle): set them as *Build variables* in Workers Builds settings.
-  Server-only variables (`OPENROUTER_API_KEY` etc.) are runtime *Variables
-  and Secrets* in the Worker's settings.
-- The AI route waits up to ~55 s on the OpenRouter fetch — fine on Workers,
-  where the limit is CPU time, not wall-clock time.
+  bundle). Server-only variables (`OPENROUTER_API_KEY` etc.) are regular
+  environment variables.
+- The AI route sets `maxDuration = 60` to allow the long OpenRouter fetch.
+- Session-start push reminders: the `/api/push/cron` endpoint is kept, but
+  no scheduler triggers it yet (it previously ran on a Cloudflare cron
+  every 15 minutes). To re-enable, add a `vercel.json` cron — note Vercel's
+  Hobby plan only allows once-a-day crons; `*/15 * * * *` needs Pro — or
+  point any external cron service at `POST /api/push/cron` with the
+  `Authorization: Bearer <CRON_SECRET>` header.
 
 ## Database design
 

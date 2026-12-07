@@ -33,12 +33,6 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 !.env.example
-.dev.vars
-
-# cloudflare / open-next
-.open-next
-.wrangler
-cloudflare-env.d.ts
 
 # vercel
 .vercel
@@ -50,3 +44,6 @@ next-env.d.ts
 # local tooling / screenshots
 .claude/
 .playwright-mcp/
+
+# local demo-video project (not part of the app)
+demo-video/

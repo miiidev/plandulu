@@ -8,6 +8,27 @@ document (section 14); work one stage at a time and stop for the owner's
 in `HANDOVER-PHASE2.md`** â€” features F1â€“F9, working rules, architecture
 map, and gotchas.
 
+## Cloudflare Removal — Vercel-Only Project (2026-12-08)
+
+- **Deleted**: `wrangler.jsonc`, `open-next.config.ts`, `worker-cron.js`,
+  `public/_headers` (Cloudflare Pages convention; security headers already
+  live in `next.config.ts`), plus local-only `.open-next/`, `.wrangler/`
+  and `.dev.vars` (never tracked; the secrets were already deleted with
+  the Cloudflare project).
+- **package.json**: uninstalled `@opennextjs/cloudflare` + `wrangler`,
+  removed the `preview`/`deploy`/`upload`/`cf-typegen` scripts;
+  `.gitignore` lost its cloudflare/open-next block. Deploys are now purely
+  push-to-GitHub (Vercel Git integration).
+- **Push reminders are currently OFF** (owner's choice): the 15-minute
+  Cloudflare cron trigger is gone. `/api/push/cron` remains and is
+  documented in the README — re-enable via a `vercel.json` cron (needs Pro
+  for `*/15`) or an external cron service posting with the CRON_SECRET
+  bearer header.
+- **Docs**: README deploy sections and AGENTS.md stack line rewritten for
+  Vercel; the cron route comment no longer references the Cloudflare
+  trigger. Verified live after the OG deploy: `og-image.png` 200,
+  `og:title` + `twitter:card` present.
+
 ## Link Previews: Open Graph Metadata + OG Image (2026-12-08)
 
 - **`src/app/layout.tsx`**: the app had no Open Graph/Twitter metadata, so
