@@ -32,6 +32,21 @@ create policy "Users manage their own push subscriptions"
 
 grant select, insert, update, delete on public.push_subscriptions to authenticated;
 
+-- Locked-down private schema for server-only secrets (PostgREST never
+-- exposes the `private` schema, and anon/authenticated have zero grants).
+-- Hosted Supabase (Postgres 15+) blocks `ALTER DATABASE ... SET` for
+-- non-superusers, so storing the secret here works on every project.
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
+create table if not exists private.app_secrets (
+  name text primary key,
+  value text not null
+);
+
+alter table private.app_secrets enable row level security;
+revoke all on table private.app_secrets from public, anon, authenticated;
+
 -- Cron sender read: every not-done session scheduled for TODAY (in
 -- Malaysian time), joined with each user's push subscriptions. The route
 -- filters by the "starts within N minutes" window (pure, unit-tested).
@@ -50,7 +65,7 @@ returns table (
 )
 language sql
 security definer
-set search_path = public
+set search_path = public, private
 as $$
   select
     ps.endpoint,
@@ -68,7 +83,11 @@ as $$
   cross join lateral jsonb_array_elements(p.data->'steps') as step
   cross join lateral jsonb_array_elements(step->'sessions') as sess
   where
-    p_secret = current_setting('app.cron_secret', true)
+    exists (
+      select 1
+      from private.app_secrets s
+      where s.name = 'cron_secret' and s.value = p_secret
+    )
     and (sess->>'done')::boolean is distinct from true
     and (sess->>'date') = to_char(
       (now() at time zone 'Asia/Kuala_Lumpur')::date, 'YYYY-MM-DD')
@@ -88,10 +107,14 @@ create or replace function public.remove_push_subscription(
 returns void
 language sql
 security definer
-set search_path = public
+set search_path = public, private
 as $$
   delete from public.push_subscriptions
-  where p_secret = current_setting('app.cron_secret', true)
+  where exists (
+      select 1
+      from private.app_secrets s
+      where s.name = 'cron_secret' and s.value = p_secret
+    )
     and endpoint = p_endpoint;
 $$;
 
@@ -100,7 +123,9 @@ $$;
 -- the SAME value as the CRON_SECRET env secret. Run in the SQL editor,
 -- replacing <CRON_SECRET> (do NOT commit it anywhere):
 --
---   ALTER DATABASE postgres SET "app.cron_secret" = '<CRON_SECRET>';
+--   insert into private.app_secrets (name, value)
+--   values ('cron_secret', '<CRON_SECRET>')
+--   on conflict (name) do update set value = excluded.value;
 --
 -- Verify (should return 0 rows, not an error):
 --   select count(*) from public.due_soon_sessions('wrong-secret');
