@@ -114,7 +114,7 @@ export function planToIcs(
   const lines: string[] = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//PlanDulu//Assignment Divider//EN",
+    "PRODID:-//PlanDulu//EN",
     "CALSCALE:GREGORIAN",
     "BEGIN:VTIMEZONE",
     `TZID:${ICS_TZID}`,

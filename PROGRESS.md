@@ -1,4 +1,4 @@
-# PROGRESS.md â€” Assignment Divider / PlanDulu
+# PROGRESS.md â€” PlanDulu
 
 Updated at the end of every stage. Stages are defined in the handover
 document (section 14); work one stage at a time and stop for the owner's
@@ -7,6 +7,62 @@ document (section 14); work one stage at a time and stop for the owner's
 **Phase 1 (Stages 1â€“6) is complete. Phase 2 (next features) is specified
 in `HANDOVER-PHASE2.md`** â€” features F1â€“F9, working rules, architecture
 map, and gotchas.
+
+## Rename: Assignment Divider → PlanDulu (2026-12-08)
+
+- **PWA install title (`public/manifest.webmanifest`)**: `name`/`short_name`
+  now "PlanDulu" (was "Assignment Divider"/"Divider") — this is the label
+  Android/iOS show under the icon on Add to Home screen. The Next.js
+  metadata (`title`, `applicationName`, `appleWebApp.title`) was already
+  PlanDulu.
+- **Docs**: README, PRODUCT, AGENTS, HANDOVER-PHASE2, PROGRESS titles and
+  the `supabase/schema.sql` header comment now say PlanDulu.
+- **Calendar exports (`src/lib/calendar/ics.ts`)**: PRODID is now
+  `-//PlanDulu//EN` (test updated). Backup export filenames keep the
+  spec'd `assignment-divider-backup-YYYY-MM-DD.json` prefix (Stage 6
+  format, tested); rename only if the owner wants it.
+
+## Mobile Flow: Back Gesture Closes Sheets + Foreground Revalidation (2026-12-08)
+
+- **`src/lib/useModalDismiss.ts` (new)**: `useModalDismiss(active, onClose)`
+  pushes one history entry (`{ __modal, __modalId }`) when a sheet opens, so
+  the Android back gesture / iOS swipe-back closes the sheet instead of
+  navigating behind it or leaving the installed PWA. A button-close consumes
+  its own entry in a microtask guard (only when our id is still on top), and
+  the `popstate` handler only closes the sheet whose own entry was popped —
+  so stacked sheets (modal → Steps sheet) never cascade-close each other.
+  Wired into the vaul drawers (Quick Guide, Step Sheet, Busy Block) and the
+  Week `schedule-item-modal` (back gesture runs the same FLIP exit animation
+  as the close button). Deliberately NOT wired to inline `pd-collapse`
+  confirm panels (delete confirm, push-today confirm): they are not
+  modals, and hijacking back there would be inconsistent.
+- **`src/lib/revalidate.ts` + `src/lib/useRevalidateOnForeground.ts` (new)**:
+  pure `shouldRevalidate()` (30s freshness window, unit tested in
+  `tests/revalidate.test.ts`) plus a client hook that silently refetches
+  when the app returns to the foreground (visibilitychange, in-flight
+  guard, errors swallowed, freshness clock started when the app goes
+  hidden). Wired into Now, Week and Plan: Now/Week refetch all plans +
+  timetable (`setDocs`/`setTimetable`/`setTt`), Plan refetches only the
+  open plan; all skip while a mutation is in flight so optimistic state is
+  never clobbered. No toasts, no spinners, no scroll jumps.
+- A PWA left in the background overnight, or edited from another device,
+  now shows current data the moment it is reopened.
+
+## Expanded Subject / Course Palette (2026-12-07)
+
+- **Four new hues (`types.ts`, `courseColors.ts`, `globals.css`)**: Extended
+  `COURSE_COLOR_VALUES` with `rose` (Rose), `cocoa` (Cocoa), `olive` (Olive)
+  and `violet` (Violet), each with `accent`/`bar`/`surface`/`border` tokens
+  wired through new `--course-*` CSS custom properties. Keys are appended
+  after the original six so every stored color stays valid and existing
+  auto-assigned plans/subjects keep their hue.
+- **Pickers wrap (`plan-view.tsx`, `timetable-editor.tsx`,
+  `schedule-item-modal.tsx`)**: The color radiogroups now use `flex-wrap`
+  (with `justify-end` on the inline rows) so all 10 swatches stay reachable
+  at 390 px without horizontal scrolling; the timetable calendar picker
+  already wrapped.
+- **Tests (`tests/courseColors.test.ts`)**: Assertions now cover the 10-key
+  palette, label mapping, distinctness, and palette-length-relative cycling.
 
 ## Light-Only Mode + Restored Subject Color-Coding (2026-12-07)
 

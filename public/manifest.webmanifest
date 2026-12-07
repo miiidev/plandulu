@@ -1,6 +1,6 @@
 {
-  "name": "Assignment Divider",
-  "short_name": "Divider",
+  "name": "PlanDulu",
+  "short_name": "PlanDulu",
   "description": "Turn your assignment brief into a study plan that fits your real free time.",
   "start_url": "/",
   "display": "standalone",

@@ -1,4 +1,4 @@
-# HANDOVER — PlanDulu / Assignment Divider: Phase 2 (next features)
+# HANDOVER — PlanDulu: Phase 2 (next features)
 
 **For:** the coding agent that picks this project up next.
 **From:** the project owner, via the phase-1 agent.

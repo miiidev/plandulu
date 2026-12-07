@@ -125,7 +125,7 @@ describe("planToIcs", () => {
     expect(ics.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
     expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
     expect(ics.includes("VERSION:2.0\r\n")).toBe(true);
-    expect(ics.includes("PRODID:-//PlanDulu//Assignment Divider//EN\r\n")).toBe(true);
+    expect(ics.includes("PRODID:-//PlanDulu//EN\r\n")).toBe(true);
   });
 
   it("emits one VEVENT per not-done session with TZID, UID, SUMMARY", () => {

@@ -1,4 +1,4 @@
--- Assignment Divider: database schema
+-- PlanDulu: database schema
 -- Run this ONCE in the Supabase SQL editor (Dashboard -> SQL Editor -> New query).
 --
 -- Design notes:

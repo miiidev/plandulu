@@ -14,7 +14,7 @@ fits around their real timetable, then tick sessions off as life happens.
 
 ## Product Purpose
 
-PlanDulu (Assignment Divider) reads a pasted assignment brief with AI (JSON
+PlanDulu reads a pasted assignment brief with AI (JSON
 only — never writes content), then plain TypeScript code schedules the work
 backward from the due date into the student's real free time. Success: a live
 PWA where sessions are tickable, movable, re-plannable, and the student sees

@@ -1,4 +1,4 @@
-# Assignment Divider
+# PlanDulu
 
 A mobile-first PWA for university students in Malaysia. Sign in with Google,
 enter your weekly timetable once, paste an assignment brief — an AI model

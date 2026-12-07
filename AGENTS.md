@@ -1,4 +1,4 @@
-# AGENTS.md — Assignment Divider
+# AGENTS.md — PlanDulu
 
 Rules every coding session must start with. Condensed from the handover
 document (sections 1–3), which remains the single source of truth.
