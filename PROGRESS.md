@@ -8,6 +8,25 @@ document (section 14); work one stage at a time and stop for the owner's
 in `HANDOVER-PHASE2.md`** â€” features F1â€“F9, working rules, architecture
 map, and gotchas.
 
+## Sign-in Arrival Choreography + Per-Navigation Settle (2026-12-08)
+
+- **Login (`login-form.tsx`)**: the sign-in page is the app's one
+  sanctioned entrance surface (marketing exception). Staggered arrival:
+  navy showcase rises (320ms), white auth sheet follows (+60ms), then its
+  contents — logo/heading, buttons, footnotes — stagger in 60ms steps
+  (`pd-rise` keyframes, ~520ms total). Independent of the GhostWeek
+  `signin-anim` loop, which continues on top.
+- **App pages (`(app)/template.tsx`)**: every tab/route navigation now
+  plays `pd-page-in` — a single 160ms fade + 4px rise ("set-down", not a
+  sequence). Implemented via the Next.js template mechanism: it remounts
+  on route change only; the (app) layout (auth guard, shell, plans fetch)
+  persists, and same-segment navigations (plan?id=… → plan?id=…) do not
+  remount, so in-page state and scroll survive. The navigation loading
+  skeleton renders inside the wrapper, so the skeleton takes the entrance
+  and page content swaps in without double-animation.
+- Both are gated by `prefers-reduced-motion` (login skips to static, pages
+  fall back to a 100ms fade) and the Settings animations toggle.
+
 ## iOS Launch Images, Branded 404, cron-job.org Trigger (2026-12-08)
 
 - **iOS splash (`src/app/layout.tsx`, `public/apple-splash-*.png`)**: the

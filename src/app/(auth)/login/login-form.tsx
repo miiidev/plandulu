@@ -72,7 +72,7 @@ export default function LoginForm() {
   return (
     <div className="flex min-h-dvh flex-col bg-navy lg:grid lg:grid-cols-2">
       {/* Left / top: deep-navy showcase */}
-      <div className="flex flex-col justify-center px-5 pb-7 pt-8 sm:px-8 lg:px-14 xl:px-20">
+      <div className="pd-login-stage flex flex-col justify-center px-5 pb-7 pt-8 sm:px-8 lg:px-14 xl:px-20">
         <div className="mx-auto w-full max-w-[440px] lg:max-w-[500px]">
           {/* Desktop D3 editorial pitch */}
           <div className="mb-7 hidden lg:block">
@@ -96,9 +96,9 @@ export default function LoginForm() {
       </div>
 
       {/* Right / bottom: crisp white action sheet (mobile) / full-bleed panel (desktop D3) */}
-      <div className="flex flex-1 flex-col justify-center rounded-t-[16px] bg-surface px-6 pb-8 pt-7 lg:min-h-dvh lg:w-full lg:rounded-none lg:px-12">
+      <div className="pd-login-sheet flex flex-1 flex-col justify-center rounded-t-[16px] bg-surface px-6 pb-8 pt-7 lg:min-h-dvh lg:w-full lg:rounded-none lg:px-12">
         <div className="mx-auto flex w-full max-w-[352px] flex-col">
-          <div className="flex flex-col items-center text-center">
+          <div className="pd-login-item-1 flex flex-col items-center text-center">
             <Image
               src="/plandulu-logo.svg"
               alt="PlanDulu logo"
@@ -131,7 +131,7 @@ export default function LoginForm() {
             </p>
           ) : null}
 
-          <div className="mt-6 flex flex-col gap-2.5">
+          <div className="pd-login-item-2 mt-6 flex flex-col gap-2.5">
             <button
               type="button"
               onClick={handleGoogle}
@@ -155,7 +155,7 @@ export default function LoginForm() {
             </button>
           </div>
 
-          <div className="mt-6 space-y-2 text-center">
+          <div className="pd-login-item-3 mt-6 space-y-2 text-center">
             <p className="text-[12px] font-medium text-muted">
               We read your brief. We never store it or write your work.
             </p>

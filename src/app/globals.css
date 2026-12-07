@@ -355,6 +355,43 @@ h2 {
   animation: pd-hero-in 220ms var(--ease-enter);
 }
 
+/* Sign-in arrival choreography — the ONE sanctioned entrance surface
+   (DESIGN.md's marketing exception; every other page stays instant on
+   load). The navy showcase settles first, the white auth sheet follows,
+   then its contents stagger in ~60ms steps. `both` fill keeps elements
+   hidden through their delay. Total choreography ~520ms. */
+@keyframes pd-rise {
+  from { transform: translateY(10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.pd-login-stage {
+  animation: pd-rise 320ms var(--ease-enter) both;
+}
+.pd-login-sheet {
+  animation: pd-rise 300ms var(--ease-enter) 60ms both;
+}
+.pd-login-item-1 {
+  animation: pd-rise 260ms var(--ease-enter) 140ms both;
+}
+.pd-login-item-2 {
+  animation: pd-rise 260ms var(--ease-enter) 200ms both;
+}
+.pd-login-item-3 {
+  animation: pd-rise 260ms var(--ease-enter) 260ms both;
+}
+
+/* Per-navigation content settle (template.tsx remounts on every route
+   change): a single 160ms fade + 4px rise, far too quick to read as a
+   "sequence". Initial loads inherit it too, so arriving anywhere feels
+   set-down rather than hard-cut. */
+@keyframes pd-page-in {
+  from { opacity: 0.5; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.pd-page-in {
+  animation: pd-page-in 160ms var(--ease-enter);
+}
+
 /* Reduced motion: replace spatial movement with instant state changes or
    restrained 100ms opacity fades. User-triggered color/check feedback
    (transitions on background-color etc.) is intentionally kept — no
@@ -366,11 +403,19 @@ h2 {
   .pd-check-pop,
   .pd-shake,
   .pd-tab-pop,
-  .pd-hero-in {
+  .pd-hero-in,
+  .pd-login-stage,
+  .pd-login-sheet,
+  .pd-login-item-1,
+  .pd-login-item-2,
+  .pd-login-item-3 {
     animation: none;
   }
   .pd-slide-next,
   .pd-slide-prev {
+    animation: pd-fade 100ms linear;
+  }
+  .pd-page-in {
     animation: pd-fade 100ms linear;
   }
 }
@@ -389,6 +434,12 @@ h2 {
 [data-animations="off"] .pd-slide-prev,
 [data-animations="off"] .pd-tab-pop,
 [data-animations="off"] .pd-hero-in,
+[data-animations="off"] .pd-login-stage,
+[data-animations="off"] .pd-login-sheet,
+[data-animations="off"] .pd-login-item-1,
+[data-animations="off"] .pd-login-item-2,
+[data-animations="off"] .pd-login-item-3,
+[data-animations="off"] .pd-page-in,
 [data-animations="off"] .signin-anim,
 [data-animations="off"] .animate-pulse,
 [data-animations="off"] .animate-spin {
