@@ -557,7 +557,7 @@ export default function TimetableCalendar({ classes, onChange }: Props) {
                       setDraft({ ...draft, color: selected ? undefined : key })
                     }
                     className={cn(
-                      "flex h-8 w-8 items-center justify-center rounded-full transition-transform active:scale-95",
+                      "flex h-8 w-8 items-center justify-center rounded-full transition-[transform,box-shadow] active:scale-95",
                       selected &&
                         "ring-2 ring-deep-navy ring-offset-2 ring-offset-surface",
                     )}

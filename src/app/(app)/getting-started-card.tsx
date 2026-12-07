@@ -108,7 +108,7 @@ export default function GettingStartedCard({
               ) : (
                 <Link
                   href={step.href}
-                  className="flex min-h-11 items-center gap-3 rounded-[8px] px-1 py-1 transition-colors hover:bg-primary-surface/50"
+                  className="flex min-h-11 items-center gap-3 rounded-[8px] px-1 py-1 transition-[background-color,transform] duration-150 hover:bg-primary-surface/50 active:scale-[0.98]"
                 >
                   {inner}
                 </Link>

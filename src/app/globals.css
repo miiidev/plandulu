@@ -333,6 +333,28 @@ h2 {
   animation: pd-slide-prev 180ms var(--ease-enter);
 }
 
+/* Tab switch: the newly active pill pops once (remounts via React key),
+   matching the tactile press character of the buttons. */
+@keyframes pd-tab-pop {
+  0% { transform: scale(0.72); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+.pd-tab-pop {
+  animation: pd-tab-pop 180ms var(--ease-enter);
+}
+
+/* Next Up hero swap: when the hero is ticked off the next session rises
+   into its place — spatial continuity instead of a hard content cut.
+   Applied only after an in-session tick (never on page load). */
+@keyframes pd-hero-in {
+  from { transform: translateY(8px); opacity: 0.4; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.pd-hero-in {
+  animation: pd-hero-in 220ms var(--ease-enter);
+}
+
 /* Reduced motion: replace spatial movement with instant state changes or
    restrained 100ms opacity fades. User-triggered color/check feedback
    (transitions on background-color etc.) is intentionally kept — no
@@ -342,7 +364,9 @@ h2 {
     --dur-panel: 1ms;
   }
   .pd-check-pop,
-  .pd-shake {
+  .pd-shake,
+  .pd-tab-pop,
+  .pd-hero-in {
     animation: none;
   }
   .pd-slide-next,
@@ -363,6 +387,8 @@ h2 {
 [data-animations="off"] .pd-shake,
 [data-animations="off"] .pd-slide-next,
 [data-animations="off"] .pd-slide-prev,
+[data-animations="off"] .pd-tab-pop,
+[data-animations="off"] .pd-hero-in,
 [data-animations="off"] .signin-anim,
 [data-animations="off"] .animate-pulse,
 [data-animations="off"] .animate-spin {
@@ -571,6 +597,12 @@ h2 {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
   border-radius: 0.5rem;
+}
+
+/* Tappable controls commit instantly: no double-tap-zoom pause on rapid
+   session ticks / pill taps. */
+:where(a, button, [role="button"], input, select, textarea, summary) {
+  touch-action: manipulation;
 }
 
 ::selection {

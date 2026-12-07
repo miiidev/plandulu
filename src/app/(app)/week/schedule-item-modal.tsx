@@ -523,7 +523,7 @@ export default function ScheduleItemModal(props: {
                             disabled={busy}
                             onClick={() => classCustomize.onSave(key)}
                             className={cn(
-                              "flex h-8 w-8 items-center justify-center rounded-full transition-transform active:scale-95 disabled:opacity-50",
+                              "flex h-8 w-8 items-center justify-center rounded-full transition-[transform,box-shadow] active:scale-95 disabled:opacity-50",
                               selected &&
                                 "ring-2 ring-deep-navy ring-offset-2 ring-offset-background",
                             )}
@@ -603,7 +603,7 @@ export default function ScheduleItemModal(props: {
                                 courseCustomize.onSave({ color: key })
                               }
                               className={cn(
-                                "flex h-8 w-8 items-center justify-center rounded-full transition-transform active:scale-95 disabled:opacity-50",
+                                "flex h-8 w-8 items-center justify-center rounded-full transition-[transform,box-shadow] active:scale-95 disabled:opacity-50",
                                 selected &&
                                   "ring-2 ring-deep-navy ring-offset-2 ring-offset-background",
                               )}

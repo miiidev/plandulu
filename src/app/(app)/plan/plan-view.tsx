@@ -576,7 +576,7 @@ export default function PlanView({ initial }: { initial: PlanInitial }) {
                               color: key,
                             }))
                           }
-                          className={`flex h-7 w-7 items-center justify-center rounded-full transition-transform active:scale-95 disabled:opacity-50 ${
+                          className={`flex h-7 w-7 items-center justify-center rounded-full transition-[transform,box-shadow] active:scale-95 disabled:opacity-50 ${
                             selected
                               ? "ring-2 ring-deep-navy ring-offset-2 ring-offset-surface"
                               : ""
@@ -647,7 +647,7 @@ export default function PlanView({ initial }: { initial: PlanInitial }) {
                     type="button"
                     onClick={() => setSheetDeliverableId(d.id)}
                     aria-haspopup="dialog"
-                    className="flex min-h-11 flex-col gap-1.5 rounded-[8px] px-2 py-1.5 text-left transition-colors hover:bg-primary-surface/50"
+                    className="flex min-h-11 flex-col gap-1.5 rounded-[8px] px-2 py-1.5 text-left transition-[background-color,transform] duration-150 hover:bg-primary-surface/50 active:scale-[0.99]"
                   >
                     <span className="flex items-center justify-between gap-2">
                       <span className="text-[12.5px] font-semibold text-deep-navy">

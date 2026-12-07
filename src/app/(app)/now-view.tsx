@@ -1353,6 +1353,9 @@ export default function NowView({
                             }
                             busy={busy}
                             popCheck={b.id === lastTickedId}
+                            heroEnter={
+                              b.kind === "hero" && lastTickedId !== null
+                            }
                             onTick={tickBlock}
                             onMove={moveBlock}
                             onStartFocus={startFocus}
@@ -1741,6 +1744,8 @@ function TimelineBlockCard(props: {
   busy: boolean;
   /** 2.2: this session just ticked to done (pop its check badge). */
   popCheck: boolean;
+  /** 1.8: this hero just took over from a ticked one (rise into place). */
+  heroEnter: boolean;
   onTick: (block: TimelineBlock) => void;
   onMove: (block: TimelineBlock) => void;
   onStartFocus: (block: TimelineBlock) => void;
@@ -1756,6 +1761,7 @@ function TimelineBlockCard(props: {
     dimmed,
     busy,
     popCheck,
+    heroEnter,
     onTick,
     onMove,
     onStartFocus,
@@ -1763,12 +1769,18 @@ function TimelineBlockCard(props: {
   } = props;
   const tone = getCourseColor(b.courseColor);
 
+  // Captured at mount only: the rise-in plays exactly once — for the hero
+  // that takes over during the post-tick window. Later prop flips (another
+  // session ticking) never re-animate an unchanged hero card.
+  const [heroRiseIn] = useState(heroEnter);
+
   // 1. NEXT UP HERO CARD (never clips, generous touch targets)
   if (b.kind === "hero") {
     return (
       <div
         className={cn(
           "rounded-[16px] border-2 border-primary-lip border-b-4 bg-primary p-4 text-white transition-opacity",
+          heroRiseIn && "pd-hero-in",
           dimmed && "opacity-25",
         )}
       >

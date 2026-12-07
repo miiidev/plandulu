@@ -783,7 +783,7 @@ export default function TimetableEditor({ initial, isNew, loadError }: Props) {
                                     setClassColor(c.name, selected ? null : key)
                                   }
                                   className={cn(
-                                    "flex h-7 w-7 items-center justify-center rounded-full transition-transform active:scale-95",
+                                    "flex h-7 w-7 items-center justify-center rounded-full transition-[transform,box-shadow] active:scale-95",
                                     selected &&
                                       "ring-2 ring-deep-navy ring-offset-1 ring-offset-surface",
                                   )}

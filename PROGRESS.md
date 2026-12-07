@@ -8,6 +8,27 @@ document (section 14); work one stage at a time and stop for the owner's
 in `HANDOVER-PHASE2.md`** â€” features F1â€“F9, working rules, architecture
 map, and gotchas.
 
+## Interaction Motion Polish Pass (2026-12-08)
+
+A restrained pass within the DESIGN.md motion rules (state-conveying,
+<250ms, no bounce-fest), on top of the existing tactile system:
+
+- **Tab switches (`app-shell.tsx`)**: the newly active bottom-bar pill pops
+  once (`pd-tab-pop`, 180ms, remounted via React key); the tablet rail pops
+  its icon. Previously a bare background-color swap.
+- **Next Up hero swap (`now-view.tsx`)**: when the hero session is ticked
+  off, the next session rises into place (`pd-hero-in`, 220ms) instead of a
+  hard content cut. Gated to mount-only during the post-tick window, so
+  page loads and unrelated ticks never animate the hero.
+- **Color dots (all pickers)**: selection ring eases in
+  (`transition-[transform,box-shadow]`) instead of snapping.
+- **Row press feedback**: Plan deliverable rows and Getting-started step
+  rows now scale on `:active` like every other tactile control.
+- **Rapid taps**: `touch-action: manipulation` on all interactive elements
+  (kills double-tap-zoom pause when ticking sessions quickly).
+- Both new keyframes are gated by `prefers-reduced-motion` and the
+  Settings animations toggle.
+
 ## Cloudflare Removal — Vercel-Only Project (2026-12-08)
 
 - **Deleted**: `wrangler.jsonc`, `open-next.config.ts`, `worker-cron.js`,

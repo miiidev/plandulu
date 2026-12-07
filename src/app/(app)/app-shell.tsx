@@ -109,11 +109,12 @@ function BottomTabBar({
               )}
             >
               <span
+                /* Keyed by activation so the pop replays on every switch. */
+                key={isActive ? "on" : "off"}
                 className={cn(
                   "flex h-7 w-12 items-center justify-center rounded-[10px] border-2 transition-[background-color,border-color] duration-[150ms]",
-                  isActive
-                    ? "border-secondary bg-primary-surface"
-                    : "border-transparent",
+                  isActive && "pd-tab-pop border-secondary bg-primary-surface",
+                  !isActive && "border-transparent",
                 )}
               >
                 {tab.icon}
@@ -177,7 +178,13 @@ function TabletRail(props: { hidden: boolean; pathname: string }) {
                   : "border-transparent text-faint hover:bg-background hover:text-deep-navy",
               )}
             >
-              {tab.icon}
+              <span
+                /* Keyed by activation so the pop replays on every switch. */
+                key={isActive ? "on" : "off"}
+                className={isActive ? "pd-tab-pop" : undefined}
+              >
+                {tab.icon}
+              </span>
               <span
                 className={cn(
                   "text-[9.5px] leading-none",
